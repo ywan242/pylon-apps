@@ -6,14 +6,26 @@ body { margin: 0; }
 .top { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--bg); padding: var(--s-3) var(--s-6); }
 main { padding: var(--s-2) var(--s-6) var(--s-10); }
 
-/* ---- Search home: one box, the kinds, recent searches */
-#home { max-width: 680px; margin: 0 auto; }
-.ask { display: flex; flex-direction: column; gap: var(--s-3); padding-top: var(--s-10); }
+/* ---- Search home: the box, the kinds, a wall of what you've saved, recent searches */
+#home { max-width: 1080px; margin: 0 auto; }
+.ask { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-10) 0 var(--s-8); text-align: center; }
 .ask h1 { margin: 0; font-size: var(--t-xl); line-height: 30px; font-weight: 600; }
-.lede { margin: 0; color: var(--text-dim); }
-#ask { width: 100%; box-sizing: border-box; min-height: 84px; font-size: var(--t-md); line-height: 22px; font-weight: 400; margin-top: var(--s-2); }
-.go { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-3); }
-#recent { margin-top: var(--s-10); }
+.lede { margin: 0; color: var(--text-dim); min-height: 20px; }
+.box { width: 100%; max-width: 600px; box-sizing: border-box; display: flex; align-items: flex-end; gap: var(--s-2); margin-top: var(--s-4); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); border-radius: var(--r-xl); background: var(--bg); box-shadow: var(--e-1); transition: box-shadow var(--d-fast) var(--ease-out); text-align: left; }
+.box:focus-within { box-shadow: var(--e-2); }
+#ask { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: inherit; font-size: var(--t-md); line-height: 22px; padding: 5px 0; max-height: 160px; }
+#ask::placeholder { color: var(--text-faint); }
+.pick { justify-content: center; margin-top: var(--s-3); }
+.pick .chip svg { flex: none; }
+#wallsec { margin-top: var(--s-4); }
+#h-wall { columns: 180px; }
+#h-wall .pic img { transition: transform var(--d-base) var(--ease-out); }
+#h-wall .pic:hover img { transform: scale(1.02); }
+#h-wall .pic { margin: 0 0 var(--s-4); break-inside: avoid; }
+#h-wall.ghost { position: relative; }
+#h-wall .ph { break-inside: avoid; margin: 0 0 var(--s-4); border-radius: var(--r-lg); background: var(--bg-soft); }
+.wall-note { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--text-faint); }
+#recent { margin-top: var(--s-8); }
 .recent { display: flex; align-items: center; gap: var(--s-2); width: 100%; border: 0; background: none; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
 .recent .ui-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recent .ui-count { color: var(--text-faint); flex: none; }

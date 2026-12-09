@@ -18,11 +18,18 @@
 
 <main id="home" hidden>
   <div class="ask">
-    <h1>Find design examples</h1>
-    <p class="lede">Say what you're making. Agents search your sources and bring back the best.</p>
-    <textarea id="ask" class="ui-field" rows="3" placeholder="A landing page for a sleep-tracking ring. Calm, premium, night."></textarea>
-    <div class="go"><span class="ui-hint">⌘↩</span><button id="start" type="button" class="ui-button primary lg">Search</button></div>
+    <h1>What are you making?</h1>
+    <p id="lede" class="lede"></p>
+    <div class="box">
+      <textarea id="ask" rows="1" placeholder="A landing page for a sleep-tracking ring" aria-label="What you're making"></textarea>
+      <button id="start" type="button" class="ui-button primary" title="Search (⌘↩)">Search</button>
+    </div>
+    <div id="kinds" class="chips pick" role="radiogroup" aria-label="Kind of example"></div>
   </div>
+  <section id="wallsec" class="ui-section">
+    <div class="ui-section-head"><h2 id="wall-h"></h2><span class="ui-spacer"></span><button id="wall-all" type="button" class="ui-button quiet sm" hidden>See all</button></div>
+    <div id="h-wall" class="wall"></div>
+  </section>
   <section id="recent" class="ui-section" hidden>
     <div class="ui-section-head"><h2>Recent</h2></div>
     <div id="recent-list" class="ui-rows"></div>

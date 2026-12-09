@@ -17,6 +17,7 @@
     "use": { "enum": ["reference", "free"] },
     "license": { "type": "string" },
     "from": { "type": "string", "description": "in the Library: the search it was saved from" },
+    "saved": { "type": "integer", "description": "in the Library: when it was saved" },
     "by": { "type": "string" },
     "at": { "type": "integer" }
   }

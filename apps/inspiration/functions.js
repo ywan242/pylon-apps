@@ -266,7 +266,7 @@ exports.save = async ({ search, item, to }, ctx) => {
     const bytes = await ctx.data.read(`searches/${search}/images/${it.image}`, null);
     if (bytes) await ctx.data.write(`library/${c}/images/${it.image}`, bytes);
   }
-  await ctx.data.write(`library/${c}/items/${it.id}.json`, Object.assign({}, it, { from: search }));
+  await ctx.data.write(`library/${c}/items/${it.id}.json`, Object.assign({}, it, { from: search, saved: Date.now() }));
   return { collection: c, title };
 };
 

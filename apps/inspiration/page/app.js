@@ -27,7 +27,14 @@ const KINDS = {
   icons: 'Icons', '3d': '3D', brand: 'Brand', systems: 'Design systems',
 };
 // ---- State: what's shown; everything else is read fresh from data/.
-const S = { view: 'search', search: null, kind: 'all', col: '', asks: [], mine: new Map(), sources: null };
+const S = { view: 'search', search: null, kind: 'all', col: '', asks: [], mine: new Map(), sources: null, want: '' };
+// The kinds offered under the search box; the agent picks for itself when none is chosen.
+const PICK = [['', 'Any kind', '<path d="M8 2.5v2M8 11.5v2M2.5 8h2M11.5 8h2M4.1 4.1l1.4 1.4M10.5 10.5l1.4 1.4M4.1 11.9l1.4-1.4M10.5 5.5l1.4-1.4"/>'],
+  ['pages', 'Pages', '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 6h11M6 6v7.5"/>'],
+  ['motion', 'Motion', '<circle cx="8" cy="8" r="5.5"/><path d="M7 5.8v4.4L10.3 8z"/>'],
+  ['type', 'Type', '<path d="M3.5 4.5v-1h9v1M8 3.5v9M6.5 12.5h3"/>'],
+  ['color', 'Color', '<path d="M8 2.5a5.5 5.5 0 1 0 0 11c.8 0 1.2-.6 1-1.3-.3-.9.3-1.7 1.2-1.7h1.3a2 2 0 0 0 2-2A5.8 5.8 0 0 0 8 2.5z"/><circle cx="5.3" cy="7.3" r=".6"/><circle cx="7.5" cy="5.2" r=".6"/><circle cx="10.4" cy="5.8" r=".6"/>'],
+  ['screens', 'App screens', '<rect x="4.5" y="1.5" width="7" height="13" rx="1.5"/><path d="M7 12.5h2"/>']];
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 const DATA_COLORS = ['--c-red', '--c-orange', '--c-yellow', '--c-green', '--c-teal', '--c-blue', '--c-indigo', '--c-purple', '--c-pink', '--c-gray'];
@@ -54,14 +61,45 @@ function render() {
 
 // ---- Home: the box and recent searches
 const askBox = $('#ask');
-const syncStart = () => { $('#start').disabled = !askBox.value.trim(); };
+const syncStart = () => { $('#start').disabled = false; }; // never grayed out: an empty box just takes the focus
 askBox.addEventListener('input', syncStart);
 askBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); start(); } });
 $('#start').addEventListener('click', () => start());
 
+const fit = () => { askBox.style.height = 'auto'; askBox.style.height = Math.min(askBox.scrollHeight, 160) + 'px'; };
+askBox.addEventListener('input', fit);
+askBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.isComposing) { e.preventDefault(); start(); } });
+$('#wall-all').addEventListener('click', () => show('library', { col: '' }));
+
 async function renderHome() {
   syncStart();
+  const srcs = S.sources || (await sourcesList());
+  const on = srcs.filter((x) => x.on && !x.new).length;
+  $('#lede').textContent = on ? `Agents look across ${on} source${on === 1 ? '' : 's'}` : '';
+  $('#kinds').replaceChildren(...PICK.map(([k, label, d]) => h('button', { type: 'button', role: 'radio', 'aria-checked': S.want === k, class: 'chip' + (S.want === k ? ' on' : ''), onclick: () => { S.want = k; renderHome(); } }, svg(d, { size: 14 }), label)));
+  // The wall: the Library's newest saves; before any, what searches found; before those, soft blocks.
+  const lib = await pylon.call('library', {});
   const list = await pylon.call('searches', {});
+  let pics = lib.flatMap((c) => c.items.filter((x) => x.image).map((x) => ({ x, dir: `library/${c.id}` })));
+  let from = 'lib';
+  if (!pics.length) {
+    from = 'found';
+    for (const s of list.slice(0, 6)) {
+      if (!s.found) continue;
+      try { const full = await pylon.call('search', { id: s.id }); pics.push(...full.items.filter((x) => x.image).map((x) => ({ x, dir: `searches/${s.id}` }))); } catch (e) {}
+      if (pics.length >= 15) break;
+    }
+  }
+  pics.sort((a, b) => (b.x.saved || b.x.at || 0) - (a.x.saved || a.x.at || 0));
+  pics = pics.slice(0, 15);
+  $('#wall-h').textContent = !pics.length ? 'Your Library' : from === 'lib' ? 'From your Library' : 'Recently found';
+  $('#wall-all').hidden = from !== 'lib' || !pics.length;
+  $('#h-wall').classList.toggle('ghost', !pics.length);
+  $('#h-wall').replaceChildren(...(pics.length
+    ? pics.map(({ x, dir }) => h('a', { class: 'pic', href: x.url, target: '_blank', rel: 'noopener', title: x.title },
+      h('img', { src: pylon.data(`${dir}/images/${x.image}`), alt: x.title, loading: 'lazy', width: x.w || null, height: x.h || null, style: x.w && x.h ? `aspect-ratio:${x.w}/${x.h}` : null })))
+    : [150, 96, 120, 180, 110, 140, 90, 160, 124, 100].map((ht) => h('div', { class: 'ph', style: `height:${ht}px` }))));
+  if (!pics.length) $('#h-wall').append(h('p', { class: 'wall-note', text: 'Examples you save show here.' }));
   $('#recent').hidden = !list.length;
   $('#recent-list').replaceChildren(...list.slice(0, 12).map((s) => h('button', { type: 'button', class: 'ui-row recent', onclick: () => show('search', { search: s.id, kind: 'all' }) },
     svg(ICON.search), h('span', { class: 'ui-name', text: s.ask }), h('span', { class: 'ui-count', text: `${s.found} found · ${ago(s.at)}` }))));
@@ -70,12 +108,12 @@ async function renderHome() {
 // Starts a search: its file, then an agent that picks the kinds of example it needs and looks.
 async function start() {
   const ask = askBox.value.trim();
-  if (!ask) return;
+  if (!ask) { askBox.focus(); return; }
   $('#start').disabled = true;
   try {
     const s = await pylon.call('new', { ask });
-    await askAgent(s.id, ask);
-    askBox.value = '';
+    await askAgent(s.id, ask, { only: S.want });
+    askBox.value = ''; fit(); S.want = '';
     show('search', { search: s.id, kind: 'all' });
   } catch (e) { ui.toast(e.message); syncStart(); }
 }
@@ -83,6 +121,7 @@ async function askAgent(id, ask, o) {
   o = o || {};
   const text = o.like
     ? `Find more ${KINDS[o.like.kind].toLowerCase()} like “${o.like.title}” (${o.like.url}) for search ${id}. The ask: “${ask}”. Run pyl inspiration guide first and follow it, for that one kind.`
+    : o.only ? `Find design examples for search ${id}. The ask: “${ask}”. Run pyl inspiration guide first and follow it, for one kind only: ${o.only} (plan just that kind).`
     : `Find design examples for search ${id}. The ask: “${ask}”. Run pyl inspiration guide first and follow it: pick the kinds of example it needs, then look for each.`;
   const title = o.like ? `More like “${short(o.like.title, 30)}”` : short(ask, 50);
   const r = await pylon.agent.ask(text, { files: [`searches/${id}/`], title });

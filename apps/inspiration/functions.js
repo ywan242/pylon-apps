@@ -142,9 +142,13 @@ They see what you add at once, as a wall of pictures, so add each good one as yo
    b. Search each source with a few words from the ask (pyl browse "<search address>" links, or
       text), or browse its lists when it has no search address. Open the results that look right.
       Judge each against the ask: the kind, the mood, the subject, how well it's made, how recent.
-   c. Get its picture. Best is the source's own image of it (find the image's address in the
-      page, then pyl browse <image address> download --from <page> --out <name>). Otherwise
-      pyl browse <its address> screenshot. Look at the picture before adding it.
+   c. Get its picture: the work itself, not the site around it. Best is the source's own image
+      of it (find the image's address in the page, then
+      pyl browse <image address> download --from <page> --out <name>); for photos always this,
+      the photo file, never a screenshot of its page. Otherwise pyl browse <address> screenshot,
+      then crop it to the work (sips -c <height> <width> --cropOffset <y> <x>): no site menus,
+      search bars or cookie banners. For a site, open the site itself rather than its page on the
+      gallery. Look at the picture before adding it.
    d. Add the ones that fit (7 or more out of 10), the best first:
       pyl inspiration add --search <search> --kind <kind> --title "<its name>" --url <its page>
         --source <source id> --why "<one short line on why it fits this ask>" --fit <1-10>

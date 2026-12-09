@@ -100,6 +100,7 @@ let savedIds = new Set();
 async function renderSearch() {
   let s;
   try { s = await pylon.call('search', { id: S.search }); } catch (e) { return show('search', { search: null }); }
+  if (!S.sources) await sourcesList();
   const lib = await pylon.call('library', {});
   savedIds = new Set(lib.flatMap((c) => c.items.map((x) => x.id)));
   const working = busy(s.id);

@@ -1,7 +1,7 @@
 {
   "name": "Inspiration",
   "cmd": "inspiration",
-  "about": "Finds good design examples for what you're making, across chosen sources, and keeps the ones you save",
+  "about": "Design examples for what you're making",
   "uses": {},
   "functions": {
     "guide": {

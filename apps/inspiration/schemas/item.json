@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "required": ["id", "kind", "title", "url", "source", "why", "fit", "at"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9-]{4,40}$" },
+    "kind": { "type": "string" },
+    "title": { "type": "string", "minLength": 1 },
+    "url": { "type": "string", "format": "uri" },
+    "source": { "type": "string", "description": "the source's id or name" },
+    "why": { "type": "string", "minLength": 1, "description": "one line on why it fits the ask" },
+    "fit": { "type": "integer", "minimum": 1, "maximum": 10 },
+    "image": { "type": "string", "description": "its picture's file name in images/" },
+    "w": { "type": "integer", "minimum": 1 },
+    "h": { "type": "integer", "minimum": 1 },
+    "moves": { "type": "boolean", "description": "it's animated" },
+    "use": { "enum": ["reference", "free"] },
+    "license": { "type": "string" },
+    "from": { "type": "string", "description": "in the Library: the search it was saved from" },
+    "by": { "type": "string" },
+    "at": { "type": "integer" }
+  }
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspiration</title>
+<link rel="stylesheet" href="app.css">
+<script src="/_pylon/ui.js"></script>
+</head>
+<body>
+<nav class="top">
+  <div class="ui-tabs" role="tablist">
+    <button type="button" role="tab" data-view="search">Search</button>
+    <button type="button" role="tab" data-view="library">Library</button>
+    <button type="button" role="tab" data-view="sources">Sources</button>
+  </div>
+</nav>
+
+<main id="home" hidden>
+  <div class="ask">
+    <h1>Find design examples</h1>
+    <p class="lede">Say what you're making. Agents search your sources and bring back the best.</p>
+    <textarea id="ask" class="ui-field" rows="3" placeholder="A landing page for a sleep-tracking ring. Calm, premium, night."></textarea>
+    <div class="go"><span class="ui-hint">⌘↩</span><button id="start" type="button" class="ui-button primary lg">Search</button></div>
+  </div>
+  <section id="recent" class="ui-section" hidden>
+    <div class="ui-section-head"><h2>Recent</h2></div>
+    <div id="recent-list" class="ui-rows"></div>
+  </section>
+</main>
+
+<main id="search" hidden>
+  <div class="head">
+    <button id="back" type="button" class="ui-button ui-icon-button" aria-label="All searches"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+    <h1 id="s-title"></h1>
+    <span id="s-count" class="ui-count"></span>
+    <span class="ui-spacer"></span>
+    <button id="s-more" type="button" class="ui-button ui-icon-button" aria-label="More"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></svg></button>
+  </div>
+  <div id="s-kinds" class="chips filter"></div>
+  <div id="s-wall" class="wall"></div>
+  <div id="s-empty"></div>
+  <p id="s-yourself" class="yourself" hidden></p>
+</main>
+
+<main id="library" hidden>
+  <div class="head">
+    <h1>Library</h1>
+    <span id="l-count" class="ui-count"></span>
+    <span class="ui-spacer"></span>
+    <button id="l-design" type="button" class="ui-button primary" hidden>Design from these</button>
+  </div>
+  <div id="l-cols" class="chips filter"></div>
+  <div id="l-wall" class="wall"></div>
+  <div id="l-empty"></div>
+</main>
+
+<main id="sources" hidden>
+  <div class="head">
+    <h1>Sources</h1>
+    <span id="o-count" class="ui-count"></span>
+    <span class="ui-spacer"></span>
+    <form id="o-add" class="add">
+      <input id="o-url" class="ui-field" placeholder="Paste a site to add" autocomplete="off" aria-label="Address of a site to add">
+      <button type="submit" class="ui-button">Add</button>
+    </form>
+  </div>
+  <div id="o-new"></div>
+  <div id="o-groups"></div>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

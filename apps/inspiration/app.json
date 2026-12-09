@@ -1,0 +1,325 @@
+{
+  "name": "Inspiration",
+  "cmd": "inspiration",
+  "about": "Finds good design examples for what you're making, across chosen sources, and keeps the ones you save",
+  "uses": {},
+  "functions": {
+    "guide": {
+      "about": "how to run a search: read this first",
+      "does": "read"
+    },
+    "searches": {
+      "about": "the searches, newest first",
+      "does": "read"
+    },
+    "search": {
+      "about": "one search: its ask, kinds and what's been found",
+      "args": {
+        "id": "text",
+        "kind": "text?"
+      },
+      "does": "read"
+    },
+    "new": {
+      "about": "start a search for an ask; an agent then picks the kinds of example it needs (plan) and looks for each",
+      "args": {
+        "ask": "text"
+      },
+      "does": "change"
+    },
+    "plan": {
+      "about": "set the kinds of example a search looks for (pages, motion, type…)",
+      "args": {
+        "search": "text",
+        "kind": "list"
+      },
+      "does": "change"
+    },
+    "add": {
+      "about": "add an example found for a search, with its picture",
+      "args": {
+        "search": "text",
+        "kind": "text",
+        "title": "text",
+        "url": "text",
+        "source": "text",
+        "why": "text",
+        "fit": "number",
+        "image": "file?",
+        "moves": "boolean?",
+        "use": "text?",
+        "license": "text?"
+      },
+      "does": "change"
+    },
+    "drop": {
+      "about": "remove an example from a search",
+      "args": {
+        "search": "text",
+        "item": "text"
+      },
+      "does": "change"
+    },
+    "forget": {
+      "about": "delete a search and what it found (saved examples stay in the Library)",
+      "args": {
+        "search": "text"
+      },
+      "does": "danger"
+    },
+    "save": {
+      "about": "save an example to the Library, in a collection",
+      "args": {
+        "search": "text",
+        "item": "text",
+        "to": "text?"
+      },
+      "does": "change"
+    },
+    "unsave": {
+      "about": "remove an example from the Library",
+      "args": {
+        "collection": "text",
+        "item": "text"
+      },
+      "does": "change"
+    },
+    "library": {
+      "about": "the Library: its collections, or one collection's examples",
+      "args": {
+        "collection": "text?"
+      },
+      "does": "read"
+    },
+    "sources": {
+      "about": "where searches look: each source, its kinds, search address and whether it's on",
+      "args": {
+        "kind": "text?",
+        "all": "boolean?"
+      },
+      "does": "read"
+    },
+    "source-add": {
+      "about": "add a source (one added by an agent waits for the person to keep it)",
+      "args": {
+        "url": "text",
+        "name": "text",
+        "kind": "list",
+        "search": "text?",
+        "use": "text?",
+        "license": "text?",
+        "via": "text?",
+        "notes": "text?"
+      },
+      "does": "change"
+    },
+    "source-set": {
+      "about": "turn a source on or off, or keep one an agent added",
+      "args": {
+        "id": "text",
+        "on": "boolean?",
+        "keep": "boolean?"
+      },
+      "does": "change"
+    },
+    "source-remove": {
+      "about": "remove a source",
+      "args": {
+        "id": "text"
+      },
+      "does": "change"
+    }
+  },
+  "events": {
+    "search.started": "a search was started (keys: search, kinds)",
+    "item.added": "an example was found (keys: search, kind, item)",
+    "search.planned": "an agent picked the kinds a search looks for (keys: search, kinds)"
+  },
+  "data": {
+    "sources.json": {
+      "about": "Where searches look. Absent until the list is first changed; until then the starter list (pyl inspiration sources --all) is used.",
+      "schema": {
+        "type": "object",
+        "required": [
+          "sources"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/source"
+            }
+          }
+        },
+        "$defs": {
+          "source": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "url",
+              "kinds",
+              "on"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]{2,40}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "kinds": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "enum": [
+                    "pages",
+                    "sections",
+                    "screens",
+                    "components",
+                    "motion",
+                    "moodboard",
+                    "type",
+                    "color",
+                    "photos",
+                    "icons",
+                    "3d",
+                    "brand",
+                    "systems"
+                  ]
+                }
+              },
+              "search": {
+                "type": "string",
+                "description": "its search address with {q} for the words, or empty when it has none"
+              },
+              "via": {
+                "enum": [
+                  "browse",
+                  "signed-in",
+                  "person"
+                ],
+                "description": "browse: agents open it in Pylon's browser; signed-in: needs the person's account; person: its terms forbid automated visits, so only the person opens it"
+              },
+              "use": {
+                "enum": [
+                  "reference",
+                  "free",
+                  "mixed"
+                ],
+                "description": "reference: look, don't copy; free: may be used in a design, under license"
+              },
+              "license": {
+                "type": "string"
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 30,
+                "description": "most pages an agent opens there per search"
+              },
+              "notes": {
+                "type": "string",
+                "description": "what it's good at and how to read it, for the agent"
+              },
+              "on": {
+                "type": "boolean"
+              },
+              "new": {
+                "type": "boolean",
+                "description": "added by an agent and not yet kept by the person; not used until kept"
+              },
+              "added": {
+                "type": "object",
+                "properties": {
+                  "by": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "searches/*/search.json": {
+      "about": "One search: what was asked, and the kinds of example an agent picked for it (empty until it has). The folder's name is its id.",
+      "schema": {
+        "type": "object",
+        "required": [
+          "id",
+          "ask",
+          "kinds",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ask": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "at": {
+            "type": "integer"
+          },
+          "by": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "searches/*/items/*.json": {
+      "about": "One example found: its kind, title, address, source, why it fits, fit from 1 to 10, and its picture (images/<id>.<ext>) with its size.",
+      "schema": "schemas/item.json"
+    },
+    "searches/*/images/*": {
+      "about": "An example's picture, named for its id"
+    },
+    "library/*/collection.json": {
+      "about": "A collection in the Library: its title. The folder's name is its id.",
+      "schema": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "library/*/items/*.json": {
+      "about": "A saved example, as it was found (plus where it was saved from).",
+      "schema": "schemas/item.json"
+    },
+    "library/*/images/*": {
+      "about": "A saved example's picture"
+    }
+  },
+  "needs": []
+}

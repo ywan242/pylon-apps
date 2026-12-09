@@ -126,16 +126,19 @@ const GUIDE = `Inspiration: running a search.
 The person said what they're making; you find the best examples of it from the sources they keep.
 They see what you add at once, as a wall of pictures, so add each good one as you find it.
 
-1. Plan. pyl inspiration search --id <search> shows the ask. Decide which kinds of example it
-   needs, 2 to 5 of them, the ones that would most help someone design it, most useful first:
+1. Plan. pyl inspiration search --id <search> shows the ask. Pick the kind of the thing being
+   made, so every example is one of those:
      pages (whole sites), sections (heroes, pricing…), screens (app UI), components, motion,
      moodboard, type, color, photos (stock photo and video), icons (and illustration), 3d,
      brand (logos, identity), systems (design systems).
-   A landing page might need pages, motion, type and photos; an app's onboarding screens, a logo,
-   a loader animation, a poster each need others. Then:
-     pyl inspiration plan --search <search> --kind <kind> --kind <kind> …
-2. Look, one kind at a time, or each kind at once if you can run helpers side by side (give each
-   helper this guide, the search's id and its one kind). For a kind:
+   A landing page: pages. An app's onboarding: screens. A logo: brand. A loader animation:
+   motion. Almost always one kind. Add a second only when the ask names it ("…and a font for
+   it", "a hero section"); never add ingredients (type, color, photos) it didn't ask for.
+   What the ask says about mood or behavior ("calm", "scroll story") is what to look for in
+   that kind, not another kind. Then:
+     pyl inspiration plan --search <search> --kind <kind>
+2. Look. If you can run helpers side by side, split the sources among a few of them (give each
+   this guide, the search's id, the kind and its sources). For a kind:
    a. pyl inspiration sources --kind <kind> lists the sources that are on for it: each one's
       address, search address ({q} is where the words go, URL-encoded), how many pages to open
       there (limit) and notes. Use only "browse" ones; skip "person" and "signed-in" ones.
@@ -156,8 +159,7 @@ They see what you add at once, as a wall of pictures, so add each good one as yo
       --url is the page the person should open: the example itself (the live site, the pen, the
       font's page), or the source's page about it. --moves when it's animated. --use free only
       for sources whose use is free (stock photos, open fonts and icons), with the license.
-   e. Aim for 4 to 8 strong examples per kind, from more than one source. Fewer good ones beat
-      many weak ones.
+   e. Aim for 8 to 16 strong examples, from several sources. Fewer good ones beat many weak ones.
 3. Stop after about 15 minutes in all.
 
 If you were asked for more like one example, or for one kind only, skip the plan and look for

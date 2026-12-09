@@ -114,7 +114,7 @@ async function renderSearch() {
     h('button', { type: 'button', class: 'chip' + (S.kind === 'all' ? ' on' : ''), onclick: () => { S.kind = 'all'; renderSearch(); } }, 'All', h('span', { class: 'n', text: s.items.length })),
     ...kinds.map((k) => h('button', { type: 'button', class: 'chip' + (S.kind === k ? ' on' : ''), onclick: () => { S.kind = k; renderSearch(); } },
       KINDS[k] || k, h('span', { class: 'n', text: counts[k] || 0 }))));
-  $('#s-kinds').hidden = !kinds.length;
+  $('#s-kinds').hidden = kinds.length < 2;
 
   const items = s.items.filter((x) => S.kind === 'all' || x.kind === S.kind);
   const wall = $('#s-wall');

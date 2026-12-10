@@ -1,1 +1,1 @@
-{ "v": 6, "blurb": "Design examples for what you're making", "cat": "Design", "notes": "Redesigned: one search bar, results in seconds, live progress", "icon": "icon.svg" }
+{ "v": 7, "blurb": "Design examples for what you're making", "cat": "Design", "notes": "Searches itself: finds the best words, judges results as they load, loads more as you scroll", "icon": "icon.svg" }

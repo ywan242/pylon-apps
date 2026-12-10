@@ -148,6 +148,29 @@
         "id": "text"
       },
       "does": "change"
+    },
+    "research": {
+      "about": "the search's first step: pick the kinds of example and the first words to try",
+      "args": {
+        "search": "text"
+      },
+      "does": "change"
+    },
+    "hunt": {
+      "about": "one kind's search: try words on every source, judge results as each page loads, keep the good ones; new words when too few fit",
+      "args": {
+        "search": "text",
+        "kind": "text"
+      },
+      "does": "change"
+    },
+    "more": {
+      "about": "more of a kind: the next page of the words that worked, or a word that worked elsewhere",
+      "args": {
+        "search": "text",
+        "kind": "text"
+      },
+      "does": "change"
     }
   },
   "events": {
@@ -268,6 +291,10 @@
                     "type": "integer"
                   }
                 }
+              },
+              "next": {
+                "type": "string",
+                "description": "its address for a later page of results, with {q} for the words and {n} for the page"
               }
             }
           }
@@ -361,9 +388,34 @@
           }
         }
       }
+    },
+    "searches/*/research/*.json": {
+      "about": "How a kind was searched: the words tried, which worked, and where each was tried (for loading more).",
+      "schema": {
+        "type": "object",
+        "required": [
+          "words",
+          "tried"
+        ],
+        "properties": {
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tried": {
+            "type": "object"
+          },
+          "yields": {
+            "type": "object"
+          }
+        }
+      }
     }
   },
   "needs": [
+    "ai",
     "web"
   ]
 }

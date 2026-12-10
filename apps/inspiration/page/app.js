@@ -30,7 +30,7 @@ const KINDS = {
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 
 // ---- State: what's shown; everything else is read fresh from data/.
-const S = { view: 'home', search: null, kind: 'all', col: '', asks: [], mine: new Map(), sources: null, list: [] };
+const S = { view: 'home', search: null, kind: 'all', col: '', asks: [], mine: new Map(), sources: null, list: [], running: new Map(), spent: new Set() };
 const seen = new Map(); // search id → ids of examples already shown, so only new ones fade in
 
 function show(view, o) {
@@ -90,7 +90,7 @@ $('#q-form').addEventListener('submit', (e) => {
 });
 async function loadList() { S.list = await pylon.call('searches', {}); return S.list; }
 
-// Starts a search: its file, then an agent that picks the kind of example and looks.
+// Starts a search: its file, then the app's own search (run).
 async function start() {
   const ask = q.value.trim();
   if (!ask) return;
@@ -98,15 +98,61 @@ async function start() {
   if (cur && cur.ask === ask) { q.blur(); return; }
   try {
     const s = await pylon.call('new', { ask });
-    await askAgent(s.id, ask);
     q.blur();
     await loadList();
+    run(s.id, ask);
     openSearch(s.id);
   } catch (e) { ui.toast(e.message); }
 }
+// The search: choose the kinds and first words, then each kind's hunt at once (words tried on
+// every source, results judged as each page loads). A kind no source can search goes to an agent.
+async function run(id, ask) {
+  const kinds = new Set();
+  S.running.set(id, kinds);
+  for (const k of [...S.spent]) if (k.startsWith(id + '|')) S.spent.delete(k);
+  kinds.add('');
+  later();
+  try {
+    let r;
+    try { r = await pylon.call('research', { search: id }); }
+    catch (e) { console.warn('research:', e.message); kinds.delete(''); S.running.delete(id); return askAgent(id, ask); }
+    kinds.delete('');
+    for (const k of r.kinds) kinds.add(k.kind);
+    later();
+    await Promise.all(r.kinds.map(async ({ kind }) => {
+      try {
+        const h = await pylon.call('hunt', { search: id, kind });
+        if (h && h.agent) await askAgent(id, ask, { kind });
+      } catch (e) { ui.toast(e.message); }
+      kinds.delete(kind);
+      later();
+    }));
+  } finally { S.running.delete(id); later(); }
+}
+// More when the end of the wall comes into view: the next results for the kind showing (or each).
+let moreBusy = false;
+async function more() {
+  const id = S.search;
+  if (moreBusy || S.view !== 'results' || !id || busy(id)) return;
+  let kinds;
+  try { kinds = (await pylon.call('search', { id })).kinds; } catch (e) { return; }
+  kinds = (S.kind === 'all' ? kinds : [S.kind]).filter((k) => !S.spent.has(`${id}|${k}`));
+  if (!kinds.length) return;
+  moreBusy = true;
+  S.running.set(id, new Set(kinds));
+  later();
+  try {
+    await Promise.all(kinds.map(async (kind) => {
+      try { const r = await pylon.call('more', { search: id, kind }); if (!r.more) S.spent.add(`${id}|${kind}`); } catch (e) { S.spent.add(`${id}|${kind}`); }
+    }));
+  } finally { moreBusy = false; S.running.delete(id); later(); }
+}
+new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { rootMargin: '600px' }).observe($('#r-end'));
 async function askAgent(id, ask, o) {
   o = o || {};
-  const text = o.like
+  const text = o.kind
+    ? `Find ${KINDS[o.kind].toLowerCase()} for search ${id}. The ask: “${ask}”. Run pyl inspiration guide first and follow it, for that one kind.`
+    : o.like
     ? `Find more ${KINDS[o.like.kind].toLowerCase()} like “${o.like.title}” (${o.like.url}) for search ${id}. The ask: “${ask}”. Run pyl inspiration guide first and follow it, for that one kind.`
     : `Find design examples for search ${id}. The ask: “${ask}”. Run pyl inspiration guide first and follow it: pick the kind of example it needs, then look.`;
   const title = o.like ? `More like “${short(o.like.title, 30)}”` : short(ask, 50);
@@ -128,7 +174,7 @@ function openSearch(id) {
 
 // Whether an agent is still looking for a search.
 function busy(id) {
-  return S.asks.some((a) => (a.state === 'queued' || a.state === 'working') &&
+  return S.running.has(id) || S.asks.some((a) => (a.state === 'queued' || a.state === 'working') &&
     ((S.mine.get(a.id) || {}).search === id || (a.files || []).some((f) => f.replace(/\/+$/, '') === `searches/${id}`)));
 }
 let lastDone = false; // the open search's kinds are all done: the bar's line stops though the agent may still be wrapping up
@@ -176,7 +222,7 @@ async function renderResults() {
     return h('button', { type: 'button', role: 'tab', 'aria-selected': S.kind === k, class: S.kind === k ? 'on' : '', onclick: () => { S.kind = k; renderResults(); } },
       live ? h('span', { class: 'live', 'aria-label': 'Looking' }) : k !== 'all' && (p && p.done || !working) ? h('span', { class: 'tick' }, svg(ICON.check, { size: 12 })) : null,
       label, h('span', { class: 'n', text: n }),
-      live && p && p.source ? h('span', { class: 'at', text: sourceName(p.source) }) : null);
+      live && p && p.source ? h('span', { class: 'at', text: sourceName(p.source), title: sourceName(p.source) }) : null);
   };
   $('#r-tabs').replaceChildren(...[tab('all', 'All', s.items.length), ...kinds.map((k) => tab(k, KINDS[k] || k, counts[k] || 0)),
     working && !kinds.length ? h('span', { class: 'at plan' }, h('span', { class: 'live' }), ' Choosing where to look') : null].filter(Boolean));
@@ -203,7 +249,7 @@ async function renderResults() {
   const empty = $('#r-empty');
   empty.replaceChildren();
   if (!items.length && !working) empty.append(h('div', { class: 'ui-empty' }, h('h2', { text: 'Nothing found' }),
-    h('button', { type: 'button', class: 'ui-button', text: 'Search again', onclick: async () => { await askAgent(s.id, s.ask); renderResults(); } })));
+    h('button', { type: 'button', class: 'ui-button', text: 'Search again', onclick: () => run(s.id, s.ask) })));
   // Sources only the person opens (their terms forbid agents): links to their search, with the words.
   const words = encodeURIComponent(s.ask.split(/[.,;:\n]/)[0].split(/\s+/).slice(0, 6).join(' '));
   const yours = (S.sources || []).filter((x) => x.on && x.via === 'person' && x.search && x.kinds.some((k) => S.kind === 'all' ? s.kinds.includes(k) : k === S.kind));
@@ -219,7 +265,7 @@ async function saveOne(search, x) {
   } catch (e) { ui.toast(e.message); }
 }
 $('#r-more').addEventListener('click', (e) => ui.menu(e.currentTarget, [
-  { label: 'Search again', run: async () => { const s = await pylon.call('search', { id: S.search }); await askAgent(s.id, s.ask); renderResults(); } },
+  { label: 'Search again', run: async () => { const s = await pylon.call('search', { id: S.search }); run(s.id, s.ask); } },
   'sep',
   { label: 'Delete search', danger: true, run: async () => { if (!(await ui.confirm('Delete this search?', 'Saved examples stay.', 'Delete'))) return; await pylon.call('forget', { search: S.search }); show('home'); } },
 ]));

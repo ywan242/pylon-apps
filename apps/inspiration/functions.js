@@ -17,7 +17,7 @@ const KINDS = {
 // address with {q} was tried or is the site's own; empty means agents browse the site's lists.
 const S = (id, name, url, kinds, search, o) => Object.assign({ id, name, url, kinds, search: search || '', via: 'browse', use: 'reference', limit: 6, on: true, notes: '' }, o || {});
 const STARTER = [
-  S('awwwards', 'Awwwards', 'https://www.awwwards.com', ['pages', 'motion'], 'https://www.awwwards.com/websites/?text={q}', { notes: 'Juried. Each result has a page with a picture and a link to the live site.' }),
+  S('awwwards', 'Awwwards', 'https://www.awwwards.com', ['pages', 'motion'], 'https://www.awwwards.com/websites/?text={q}', { next: 'https://www.awwwards.com/websites/?text={q}&page={n}', notes: 'Juried. Each result has a page with a picture and a link to the live site.' }),
   S('recent', 'Recent (formerly Godly)', 'https://recent.design', ['pages', 'motion', 'brand'], '', { notes: 'Curated and fresh; results are short videos. Browse its lists.' }),
   S('siteinspire', 'SiteInspire', 'https://www.siteinspire.com', ['pages'], '', { notes: 'Classic gallery, by style and type.' }),
   S('land-book', 'Land-book', 'https://land-book.com', ['pages', 'sections'], 'https://land-book.com/?search={q}', { notes: 'Landing pages, by category.' }),
@@ -35,7 +35,7 @@ const STARTER = [
   S('shadcn-blocks', 'shadcn blocks', 'https://ui.shadcn.com/blocks', ['sections', 'components']),
   S('relume', 'Relume', 'https://www.relume.io', ['sections']),
   S('21st', '21st.dev', 'https://21st.dev', ['components']),
-  S('codrops', 'Codrops', 'https://tympanus.net/codrops/', ['motion'], 'https://tympanus.net/codrops/?s={q}', { notes: 'Tutorials and demos of web motion.' }),
+  S('codrops', 'Codrops', 'https://tympanus.net/codrops/', ['motion'], 'https://tympanus.net/codrops/?s={q}', { next: 'https://tympanus.net/codrops/page/{n}/?s={q}', notes: 'Tutorials and demos of web motion.' }),
   S('codepen', 'CodePen', 'https://codepen.io', ['motion', 'components'], 'https://codepen.io/search/pens?q={q}'),
   S('motion-examples', 'Motion examples', 'https://motion.dev/examples', ['motion']),
   S('lottiefiles', 'LottieFiles', 'https://lottiefiles.com', ['motion'], '', { use: 'mixed', license: 'Lottie Simple License, per file' }),
@@ -46,17 +46,17 @@ const STARTER = [
   S('savee', 'Savee', 'https://savee.com', ['moodboard'], '', { via: 'signed-in', on: false }),
   S('cosmos', 'Cosmos', 'https://www.cosmos.so', ['moodboard'], '', { via: 'signed-in', on: false }),
   S('typewolf', 'Typewolf', 'https://www.typewolf.com', ['type'], '', { notes: 'Font pairings and fonts in use on real sites.' }),
-  S('fontsinuse', 'Fonts In Use', 'https://fontsinuse.com', ['type'], 'https://fontsinuse.com/search?terms={q}', { notes: 'Typefaces in real use: search what it’s for (hotel, menu, wine).' }),
+  S('fontsinuse', 'Fonts In Use', 'https://fontsinuse.com', ['type'], 'https://fontsinuse.com/search?terms={q}', { next: 'https://fontsinuse.com/search?terms={q}&page={n}', notes: 'Typefaces in real use: search what it’s for (hotel, menu, wine).' }),
   S('google-fonts', 'Google Fonts', 'https://fonts.google.com', ['type'], 'https://fonts.google.com/?query={q}', { use: 'free', license: 'mostly SIL Open Font License' }),
   S('fontshare', 'Fontshare', 'https://www.fontshare.com', ['type'], '', { use: 'free', license: 'ITF Free Font License' }),
   S('coolors', 'Coolors', 'https://coolors.co/palettes/trending', ['color'], '', { use: 'free' }),
   S('realtime-colors', 'Realtime Colors', 'https://www.realtimecolors.com', ['color'], '', { use: 'free' }),
   S('happy-hues', 'Happy Hues', 'https://www.happyhues.co', ['color'], '', { use: 'free' }),
   S('unsplash', 'Unsplash', 'https://unsplash.com', ['photos'], 'https://unsplash.com/s/photos/{q}', { use: 'free', license: 'Unsplash License' }),
-  S('pexels', 'Pexels', 'https://www.pexels.com', ['photos'], 'https://www.pexels.com/search/{q}/', { use: 'free', license: 'Pexels License' }),
+  S('pexels', 'Pexels', 'https://www.pexels.com', ['photos'], 'https://www.pexels.com/search/{q}/', { next: 'https://www.pexels.com/search/{q}/?page={n}', use: 'free', license: 'Pexels License' }),
   S('coverr', 'Coverr', 'https://coverr.co', ['photos'], '', { use: 'free', license: 'Coverr License', notes: 'Stock video.' }),
   S('mixkit', 'Mixkit', 'https://mixkit.co', ['photos'], '', { use: 'free', license: 'Mixkit License', notes: 'Stock video.' }),
-  S('svgrepo', 'SVG Repo', 'https://www.svgrepo.com', ['icons'], 'https://www.svgrepo.com/vectors/{q}/', { use: 'mixed', license: 'per icon, mostly free', limit: 10, notes: 'Icons from many sets, each with its picture.' }),
+  S('svgrepo', 'SVG Repo', 'https://www.svgrepo.com', ['icons'], 'https://www.svgrepo.com/vectors/{q}/', { next: 'https://www.svgrepo.com/vectors/{q}/{n}/', use: 'mixed', license: 'per icon, mostly free', limit: 10, notes: 'Icons from many sets, each with its picture.' }),
   S('lucide', 'Lucide', 'https://lucide.dev', ['icons'], 'https://lucide.dev/icons/?search={q}', { use: 'free', license: 'ISC' }),
   S('phosphor', 'Phosphor', 'https://phosphoricons.com', ['icons'], 'https://phosphoricons.com/?q={q}', { use: 'free', license: 'MIT' }),
   S('heroicons', 'Heroicons', 'https://heroicons.com', ['icons'], '', { use: 'free', license: 'MIT' }),
@@ -65,7 +65,7 @@ const STARTER = [
   S('sketchfab', 'Sketchfab', 'https://sketchfab.com', ['3d'], 'https://sketchfab.com/search?q={q}&type=models', { use: 'mixed', license: 'per model' }),
   S('spline', 'Spline community', 'https://community.spline.design', ['3d'], '', { use: 'mixed' }),
   S('brand-new', 'Brand New', 'https://www.underconsideration.com/brandnew/', ['brand']),
-  S('bpando', 'BP&O', 'https://bpando.org', ['brand'], 'https://bpando.org/?s={q}'),
+  S('bpando', 'BP&O', 'https://bpando.org', ['brand'], 'https://bpando.org/?s={q}', { next: 'https://bpando.org/page/{n}/?s={q}' }),
   S('logobook', 'Logobook', 'https://www.logobook.com', ['brand']),
   S('designsystems-surf', 'Design Systems Surf', 'https://designsystems.surf', ['systems']),
   S('storybook-showcase', 'Storybook showcase', 'https://storybook.js.org/showcase', ['systems']),
@@ -81,7 +81,7 @@ async function sourcesOf(ctx) {
   const f = await ctx.data.read('sources.json', null);
   if (!f || !Array.isArray(f.sources)) return STARTER.map((s) => Object.assign({}, s));
   // A starter source that has since got a search address gets it, unless the person set their own.
-  for (const x of f.sources) { const st = STARTER.find((y) => y.id === x.id); if (st && st.search && !x.search) x.search = st.search; }
+  for (const x of f.sources) { const st = STARTER.find((y) => y.id === x.id); if (st && st.search && !x.search) x.search = st.search; if (st && st.next && !x.next && x.search === st.search) x.next = st.next; }
   return f.sources;
 }
 const saveSources = (ctx, list) => ctx.data.write('sources.json', { sources: list });
@@ -266,7 +266,41 @@ function cleanTitle(t) {
 }
 // One of each: "Granola" and "Granola — The AI Notepad for meetings" are the same site.
 const nameKey = (t) => 'name:' + cleanTitle(t).toLowerCase().split(/\s+[—–|:]\s+|\s+-\s+/)[0].replace(/[^a-z0-9]+/g, ' ').trim();
-const claimed = new Map(); // search id → addresses being added, so gathers side by side don't add one twice
+const claimed = new Map();
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+// A gallery page's own results: its linked pictures, without home links, ads, the gallery's own
+// pages (blog, newsletter, categories) or links off the site.
+function galleryCards(pg, src, pageUrl) {
+  const root = hostOf(src.url);
+  return ((pg && pg.pics && pg.pics.cards) || []).filter((c) => {
+    const p = (() => { try { return new URL(c.href); } catch (e) { return null; } })();
+    if (!p || p.pathname.replace(/\/+$/, '') === '' || /\/(go|out|ad|ads|sponsor)\b|[?&](utm_|ref=)|sponsor/i.test(c.href)) return false;
+    if (/\/(letters?|newsletter|blog|articles?|news|category|categories|tags?|authors?|users?|profile|collections?|jobs|pricing|about|login|signup|submit)(\/|$)/i.test(p.pathname)) return false;
+    if (hostOf(c.href) !== root && hostOf(c.href) !== hostOf(pageUrl)) return false;
+    return c.title && !/^(lapa ninja|land-?book|awwwards|one page love|siteinspire|webflow|framer)\b/i.test(c.title) && !/try ai|templates?$|sponsored/i.test(c.title);
+  });
+}
+// The addresses and names already in a search (and being added), so nothing comes twice.
+async function claimsOf(ctx, s) {
+  if (!claimed.has(s.id)) {
+    const have = new Set();
+    for (const x of await itemsOf(ctx, `searches/${s.id}`)) { have.add(x.url.replace(/\/+$/, '')); have.add(nameKey(x.title)); }
+    claimed.set(s.id, have);
+  }
+  return claimed.get(s.id);
+}
+const claim = (have, c) => { const k = c.href.replace(/\/+$/, ''), n = nameKey(c.title); if (have.has(k) || have.has(n)) return false; have.add(k); have.add(n); return true; };
+// One example in, with its picture (already fetched).
+async function addFound(ctx, s, kind, c, src, word, bytes, pic, fit) {
+  const title = cleanTitle(c.title);
+  const id = `${slug(title, 24) || 'item'}-${rnd()}`;
+  const it = { id, kind, title, url: c.href, source: src.id, why: `In ${src.name}’s results${word ? ` for “${word}”` : ''}.`, fit, at: Date.now(), by: who(ctx), image: `${id}.${pic.ext}` };
+  if (pic.w && pic.h) { it.w = pic.w; it.h = pic.h; }
+  await ctx.data.write(`searches/${s.id}/images/${it.image}`, bytes);
+  await ctx.data.write(`searches/${s.id}/items/${id}.json`, it);
+  ctx.emit('item.added', { search: s.id, kind, item: id });
+  return it;
+} // search id → addresses being added, so gathers side by side don't add one twice
 exports.gather = async ({ search, kind, words, page }, ctx) => {
   const s = await searchOf(ctx, search);
   kindOk(kind);
@@ -280,10 +314,7 @@ exports.gather = async ({ search, kind, words, page }, ctx) => {
   const visits = [];
   for (const x of on) if (x.search && words) visits.push({ src: x, url: x.search.replace('{q}', encodeURIComponent(words)) });
   for (const u of pages) { const x = all.find((y) => host(y.url) === host(u)); visits.push({ src: x || { id: host(u), name: host(u), url: u, limit: 6 }, url: u }); }
-  if (!claimed.has(s.id)) claimed.set(s.id, new Set());
-  const have = claimed.get(s.id);
-  const name = nameKey;
-  for (const x of await itemsOf(ctx, `searches/${s.id}`)) { have.add(x.url.replace(/\/+$/, '')); have.add(name(x.title)); }
+  const have = await claimsOf(ctx, s);
   let added = 0, looked = 0;
   const t0 = Date.now();
   const progress = async (src) => {
@@ -297,30 +328,15 @@ exports.gather = async ({ search, kind, words, page }, ctx) => {
     let pg;
     try { pg = await ctx.web.page(v.url); } catch (e) { return; }
     looked++;
-    const root = host(v.src.url);
-    const cards = ((pg.pics && pg.pics.cards) || []).filter((c) => {
-      const p = (() => { try { return new URL(c.href); } catch (e) { return null; } })();
-      if (!p || p.pathname.replace(/\/+$/, '') === '' || /\/(go|out|ad|ads|sponsor)\b|[?&](utm_|ref=)|sponsor/i.test(c.href)) return false; // home links, ads
-      if (/\/(letters?|newsletter|blog|articles?|news|category|categories|tags?|authors?|users?|profile|collections?|jobs|pricing|about|login|signup|submit)(\/|$)/i.test(p.pathname)) return false; // the gallery's own pages
-      if (host(c.href) !== root && host(c.href) !== host(v.url)) return false; // off the site: ads, other galleries
-      return c.title && !/^(lapa ninja|land-?book|awwwards|one page love|siteinspire|webflow|framer)\b/i.test(c.title) && !/try ai|templates?$|sponsored/i.test(c.title);
-    });
-    const seen = new Set();
-    const pick = cards.filter((c) => { const k = c.href.replace(/\/+$/, ''), n = name(c.title); if (seen.has(k) || have.has(k) || have.has(n)) return false; seen.add(k); have.add(k); have.add(n); return true; }).slice(0, v.src.limit || 6);
+    const pick = galleryCards(pg, v.src, v.url).filter((c) => claim(have, c)).slice(0, v.src.limit || 6);
     await Promise.all(pick.map(async (c) => {
       let r;
       try { r = await ctx.web.fetch(c.src, { from: v.url }); } catch (e) { return; }
       if (!r || r.status >= 400 || !r.bytes || !r.bytes.length) return;
       const pic = picture(r.bytes);
       if (!pic) return;
-      const title = cleanTitle(c.title);
-      const id = `${slug(title, 24) || 'item'}-${rnd()}`;
-      const it = { id, kind, title, url: c.href, source: v.src.id, why: `In ${v.src.name}’s results${words ? ` for “${words}”` : ''}.`, fit: 5, at: Date.now(), by: who(ctx), image: `${id}.${pic.ext}` };
-      if (pic.w && pic.h) { it.w = pic.w; it.h = pic.h; }
-      await ctx.data.write(`searches/${s.id}/images/${it.image}`, r.bytes);
-      await ctx.data.write(`searches/${s.id}/items/${id}.json`, it);
+      await addFound(ctx, s, kind, c, v.src, words, r.bytes, pic, 5);
       added++;
-      ctx.emit('item.added', { search: s.id, kind, item: id });
     }));
   }));
   const mine = (await itemsOf(ctx, `searches/${s.id}`)).filter((x) => x.kind === kind && x.at >= t0);
@@ -328,6 +344,200 @@ exports.gather = async ({ search, kind, words, page }, ctx) => {
     mine.map((x) => `  ${x.id}  ${x.title}  (${x.source})`).join('\n') +
     `\n\nNow drop every one of these that isn't clearly both about “${s.ask}” and ${kind}, in one command: pyl inspiration drop --search ${s.id} --item <id> --item <id> …` +
     `\nThen, if fewer than 8 ${kind} are left, gather again with the next word (up to 3 gathers), or open sources yourself where gather brings back nothing.`;
+};
+
+// ---- The search, run by the app: research the words, judge each source's results as they load,
+// keep the good ones with their pictures. A model is asked only to choose and judge (ctx.ai).
+const GOAL = 12;          // examples a kind aims for before it stops trying new words
+const BUDGET = 75000;     // a hunt's time, under the 2 minutes a function may take
+const FIT = {
+  motion: 'an animation or motion effect that would suit the ask (the effect matters more than the topic)',
+  type: 'a typeface, or type in use, that would suit the ask', color: 'a color palette that would suit the ask',
+  photos: 'a photo of the ask’s subject', icons: 'an icon for the ask’s subject', moodboard: 'a picture that sets the mood the ask wants',
+};
+const fitOf = (kind) => FIT[kind] || `a ${KINDS[kind].toLowerCase()} example: clearly both a ${kind} and about the ask’s subject (for a logo: a logo or identity, not a photo or an ad)`;
+const searchable = (all, kind) => all.filter((x) => x.on && !x.new && (x.via || 'browse') === 'browse' && x.search && x.kinds.includes(kind));
+const stateFile = (s, kind) => `searches/${s.id}/research/${kind}.json`;
+async function step(ctx, s, kind, text, done) {
+  const p = await ctx.data.read(`searches/${s.id}/progress.json`, {});
+  p[kind] = Object.assign({}, p[kind] || {}, { at: Date.now(), source: text, done: !!done });
+  await ctx.data.write(`searches/${s.id}/progress.json`, p);
+  ctx.emit('search.looking', { search: s.id, kind, source: text, done: !!done });
+}
+const quote = (ws) => ws.map((w) => `“${w}”`).join(', ');
+const pageUrl = (src, word, n) => (n > 1 && src.next ? src.next.replace('{n}', n) : src.search).replace('{q}', encodeURIComponent(word));
+
+// Picks the kinds of example and the first words to try for each.
+exports.research = async ({ search }, ctx) => {
+  const s = await searchOf(ctx, search);
+  const p = await ctx.ai.ask(`Someone wants design examples for: “${s.ask}”
+Kinds: ${Object.keys(KINDS).join(', ')}. Pick the kind(s) of the thing being made: usually one; a second only if the ask names it
+("…and motion", "…and a font"). Never add ingredients it didn't ask for.
+For each kind, 4 search keywords for design galleries: 1-2 common words, as a gallery would tag its entries, most promising first.
+For a product, what it does in everyday words (an app that keeps passwords: "password manager", "authentication"), never its
+category ("SaaS", "developer tool") or coined phrases. For motion, the effect ("lock animation", "hero animation"). For brand,
+the subject and "logo" ("bakery logo"). For screens, the subject and the part ("fitness onboarding").
+JSON: {"kinds":[{"kind":"pages","words":["…","…","…","…"]}]}`, { system: 'You plan a design-inspiration search.', json: true });
+  const kinds = (p.kinds || []).filter((k) => KINDS[k.kind]).slice(0, 3);
+  if (!kinds.length) throw new Error('Couldn’t tell what kind of example this needs.');
+  s.kinds = [...new Set([...s.kinds, ...kinds.map((k) => k.kind)])];
+  await ctx.data.write(`searches/${s.id}/search.json`, s);
+  const all = await sourcesOf(ctx);
+  for (const k of kinds) {
+    await ctx.data.write(stateFile(s, k.kind), { words: (k.words || []).map(String).slice(0, 4), tried: {} });
+    await step(ctx, s, k.kind, 'Choosing words', false);
+  }
+  ctx.emit('search.planned', { search: s.id, kinds: s.kinds });
+  return { kinds: kinds.map((k) => ({ kind: k.kind, words: k.words, sources: searchable(all, k.kind).length })) };
+};
+
+// Visits pages and judges what each brings, as each loads: titles first (one model call for the
+// pages that have come in), then pictures for the ones a title doesn't settle. Good ones are added.
+function judging(ctx, s, kind, have, tally) {
+  const pending = [], unclear = [];
+  let titleBusy = 0, picBusy = 0, added = 0;
+  const waiters = new Set();
+  const idle = () => !pending.length && !unclear.length && !titleBusy && !picBusy;
+  const wake = () => { if (idle()) for (const w of waiters) w(); };
+  const fetchPic = async (c, from) => {
+    try { const r = await ctx.web.fetch(c.src, { from }); if (!r || r.status >= 400 || !r.bytes || !r.bytes.length) return null; const pic = picture(r.bytes); return pic ? { bytes: r.bytes, pic } : null; } catch (e) { return null; }
+  };
+  const keep = async (x, got, fit) => {
+    const it = await addFound(ctx, s, kind, x.c, x.src, x.word, got.bytes, got.pic, fit);
+    added++; tally(x, 1); return it;
+  };
+  async function titles() {
+    if (titleBusy >= 2 || !pending.length) return wake();
+    const batch = pending.splice(0, pending.length).slice(0, 60);
+    titleBusy++;
+    try {
+      const sheet = batch.map((x, i) => `${i} [${x.src.name}] ${cleanTitle(x.c.title).slice(0, 90)}`).join('\n');
+      const v = await ctx.ai.ask(`Ask: “${s.ask}”. We want ${fitOf(kind)}.
+Gallery search results (number, [source], title):
+${sheet}
+Mark each that fits: "yes" when the title shows it fits, "unclear" when it might but the title doesn't say (a bare brand,
+a file name). Leave out the rest.
+JSON: {"yes":[numbers],"unclear":[numbers]}`, { system: 'You pick design examples by their titles.', json: true });
+      const num = (a) => new Set((a || []).map((n) => parseInt(String(n).replace(/\D/g, ''), 10)).filter((n) => n >= 0 && n < batch.length));
+      const yes = num(v.yes), maybe = num(v.unclear);
+      await Promise.all(batch.map(async (x, i) => {
+        if (yes.has(i)) { const got = await fetchPic(x.c, x.from); if (got) await keep(x, got, 7); else tally(x, 0); }
+        else if (maybe.has(i)) { const got = await fetchPic(x.c, x.from); if (got && got.pic.ext !== 'svg') { unclear.push(Object.assign(x, { got })); } else tally(x, 0); }
+        else tally(x, 0);
+      }));
+    } catch (e) { for (const x of batch) tally(x, 0); }
+    finally { titleBusy--; }
+    pictures(); titles();
+  }
+  async function pictures() {
+    if (picBusy >= 2 || !unclear.length) return wake();
+    const batch = unclear.splice(0, 16);
+    picBusy++;
+    try {
+      const v = await ctx.ai.ask(`Ask: “${s.ask}”. We want ${fitOf(kind)}. Above, each candidate's number and title, then its picture.
+Keep one only if the picture shows it fits. JSON: {"keep":[numbers]}`,
+      { system: 'You pick design examples by their pictures.', json: true, images: batch.map((x, i) => ({ label: `${i}: ${cleanTitle(x.c.title).slice(0, 70)}`, data: x.got.bytes })) });
+      const ok = new Set((v.keep || []).map((n) => parseInt(String(n).replace(/\D/g, ''), 10)));
+      await Promise.all(batch.map((x, i) => (ok.has(i) ? keep(x, x.got, 5) : tally(x, 0))));
+    } catch (e) { for (const x of batch) tally(x, 0); }
+    finally { picBusy--; }
+    pictures(); wake();
+  }
+  return {
+    // A page came in: its new results go to be judged.
+    page(pg, src, word, from, limit) {
+      const cards = galleryCards(pg, src, from).filter((c) => claim(have, c)).slice(0, limit);
+      for (const c of cards) pending.push({ c, src, word, from });
+      titles();
+      return cards.length;
+    },
+    drained: () => (idle() ? Promise.resolve() : new Promise((r) => { waiters.add(r); })),
+    get added() { return added; },
+  };
+}
+
+// One kind's hunt: rounds of words until there are enough, or the time is up.
+exports.hunt = async ({ search, kind }, ctx) => {
+  const s = await searchOf(ctx, search);
+  kindOk(kind);
+  const t0 = Date.now();
+  const all = await sourcesOf(ctx);
+  const srcs = searchable(all, kind);
+  if (!srcs.length) { await step(ctx, s, kind, '', false); return { agent: true }; } // nothing searchable: the agent looks
+  const st = await ctx.data.read(stateFile(s, kind), { words: [], tried: {} });
+  const have = await claimsOf(ctx, s);
+  const yields = {}; // word → [kept, judged]
+  const tally = (x, ok) => { const y = yields[x.word] = yields[x.word] || [0, 0]; y[0] += ok; y[1]++; const t = st.tried[`${x.src.id}|${x.word}`]; if (t && ok) t.kept = (t.kept || 0) + 1; };
+  const J = judging(ctx, s, kind, have, tally);
+  const count = async () => (await itemsOf(ctx, `searches/${s.id}`)).filter((x) => x.kind === kind).length;
+  let words = st.words.length ? st.words : [s.ask.split(/\s+/).slice(0, 3).join(' ')];
+  try {
+    for (let round = 0; round < 3 && words.length; round++) {
+      await step(ctx, s, kind, `Trying ${quote(words)} on ${srcs.length} site${srcs.length > 1 ? 's' : ''}`);
+      const visits = srcs.flatMap((src) => words.filter((w) => !st.tried[`${src.id}|${w}`]).map((w) => ({ src, w })));
+      for (const v of visits) st.tried[`${v.src.id}|${v.w}`] = { n: 1, kept: 0 };
+      await Promise.all(visits.map(async (v) => {
+        const u = pageUrl(v.src, v.w, 1);
+        let pg; try { pg = await ctx.web.page(u); } catch (e) { return; }
+        J.page(pg, v.src, v.w, u, 12);
+      }));
+      await step(ctx, s, kind, `Checking what ${quote(words)} found`);
+      await J.drained();
+      const n = await count();
+      if (n >= GOAL || Date.now() - t0 > BUDGET * 0.6 || round === 2) break;
+      const tally2 = Object.entries(yields).map(([w, [k, j]]) => `"${w}": ${k} of ${j} fit`).join(', ');
+      const nw = await ctx.ai.ask(`Ask: “${s.ask}”. We want ${fitOf(kind)}. Gallery keywords tried so far and how many results fit: ${tally2}.
+Suggest 3 other keywords to try (1-2 common words each, as galleries tag entries; build on what worked). JSON: {"words":["…"]}`,
+      { system: 'You choose design-gallery search keywords.', json: true }).catch(() => ({ words: [] }));
+      words = (nw.words || []).map(String).filter((w) => !st.words.includes(w)).slice(0, 3);
+      st.words.push(...words);
+    }
+  } finally {
+    st.yields = Object.assign(st.yields || {}, yields);
+    await ctx.data.write(stateFile(s, kind), st);
+    await step(ctx, s, kind, '', true);
+  }
+  return { added: J.added, total: await count(), seconds: Math.round((Date.now() - t0) / 1000) };
+};
+
+// More of a kind, for when the person scrolls to the end: the next page of the words that worked
+// where a source pages; elsewhere, a word that worked on another source, not yet tried there.
+exports.more = async ({ search, kind }, ctx) => {
+  const s = await searchOf(ctx, search);
+  kindOk(kind);
+  const all = await sourcesOf(ctx);
+  const srcs = searchable(all, kind);
+  const st = await ctx.data.read(stateFile(s, kind), null);
+  if (!st || !srcs.length) return { added: 0, more: false };
+  const have = await claimsOf(ctx, s);
+  const good = (w) => (st.yields && st.yields[w] ? st.yields[w][0] : 0);
+  const byYield = [...st.words].sort((a, b) => good(b) - good(a)).filter((w) => good(w) > 0);
+  const visits = [];
+  for (const src of srcs) {
+    const mine = st.words.map((w) => [w, st.tried[`${src.id}|${w}`]]).filter(([, t]) => t && t.kept > 0).sort((a, b) => b[1].kept - a[1].kept);
+    if (src.next && mine.length) { const [w, t] = mine[0]; t.n += 1; visits.push({ src, w, n: t.n }); continue; }
+    const fresh = byYield.find((w) => !st.tried[`${src.id}|${w}`]);
+    if (fresh) { st.tried[`${src.id}|${fresh}`] = { n: 1, kept: 0 }; visits.push({ src, w: fresh, n: 1 }); }
+  }
+  if (!visits.length) return { added: 0, more: false };
+  const yields = {};
+  const tally = (x, ok) => { const y = yields[x.word] = yields[x.word] || [0, 0]; y[0] += ok; y[1]++; const t = st.tried[`${x.src.id}|${x.word}`]; if (t && ok) t.kept = (t.kept || 0) + 1; };
+  const J = judging(ctx, s, kind, have, tally);
+  await step(ctx, s, kind, 'Looking for more');
+  let found = 0;
+  try {
+    await Promise.all(visits.map(async (v) => {
+      const u = pageUrl(v.src, v.w, v.n);
+      let pg; try { pg = await ctx.web.page(u); } catch (e) { return; }
+      found += J.page(pg, v.src, v.w, u, 12);
+    }));
+    await J.drained();
+  } finally {
+    for (const [w, [k, j]] of Object.entries(yields)) { const y = (st.yields = st.yields || {})[w] = (st.yields[w] || [0, 0]); y[0] += k; y[1] += j; }
+    await ctx.data.write(stateFile(s, kind), st);
+    await step(ctx, s, kind, '', true);
+  }
+  return { added: J.added, more: found > 0 };
 };
 
 // Where an agent is looking, for the page's live line: one entry per kind.

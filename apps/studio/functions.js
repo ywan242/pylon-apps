@@ -132,8 +132,8 @@ WHAT THE PROTOTYPE TAUGHT
 - Glass bends only solid things behind it; on a plain background it looks like white plastic.
 - Metals need something to reflect: Studio white suits them less than Dark studio.
 - Check from every side, close up too: --sheet, --view close.
-- For the final picture, --renderer webgpu adds light bouncing between surfaces (a wood coaster
-  warms the mug's base) and cleaner edges; it's slower, so work in the default and finish with it.
+- For the final picture, --renderer webgpu gives softer contact shading and cleaner edges; it's
+  slower, so work in the default and finish with it.
 - Compare like with like: measure rather than eyeball two pictures with different Settings.
 - Make things generic: don't recreate a specific commercial product or set.`;
 

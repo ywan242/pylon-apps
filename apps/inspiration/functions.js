@@ -20,8 +20,8 @@ const STARTER = [
   S('awwwards', 'Awwwards', 'https://www.awwwards.com', ['pages', 'motion'], 'https://www.awwwards.com/websites/?text={q}', { notes: 'Juried. Each result has a page with a picture and a link to the live site.' }),
   S('recent', 'Recent (formerly Godly)', 'https://recent.design', ['pages', 'motion', 'brand'], '', { notes: 'Curated and fresh; results are short videos. Browse its lists.' }),
   S('siteinspire', 'SiteInspire', 'https://www.siteinspire.com', ['pages'], '', { notes: 'Classic gallery, by style and type.' }),
-  S('land-book', 'Land-book', 'https://land-book.com', ['pages', 'sections'], '', { notes: 'Landing pages, by category.' }),
-  S('lapa', 'Lapa Ninja', 'https://www.lapa.ninja', ['pages', 'sections'], '', { notes: 'Landing pages, by category.' }),
+  S('land-book', 'Land-book', 'https://land-book.com', ['pages', 'sections'], 'https://land-book.com/?search={q}', { notes: 'Landing pages, by category.' }),
+  S('lapa', 'Lapa Ninja', 'https://www.lapa.ninja', ['pages', 'sections'], 'https://www.lapa.ninja/search/?q={q}', { notes: 'Landing pages, by category.' }),
   S('onepagelove', 'One Page Love', 'https://onepagelove.com', ['pages'], 'https://onepagelove.com/?s={q}'),
   S('motionsites', 'MotionSites', 'https://motionsites.ai', ['pages', 'sections', 'motion'], '', { notes: 'Landing pages and heroes with motion; some need an account.' }),
   S('showreel', 'Showreel', 'https://showreel.design', ['motion'], '', { notes: 'Motion showreels, launch videos, logo animation.' }),
@@ -78,7 +78,10 @@ const idOk = (id, what) => { if (!/^[a-z0-9-]{2,60}$/.test(String(id || ''))) th
 
 async function sourcesOf(ctx) {
   const f = await ctx.data.read('sources.json', null);
-  return f && Array.isArray(f.sources) ? f.sources : STARTER.map((s) => Object.assign({}, s));
+  if (!f || !Array.isArray(f.sources)) return STARTER.map((s) => Object.assign({}, s));
+  // A starter source that has since got a search address gets it, unless the person set their own.
+  for (const x of f.sources) { const st = STARTER.find((y) => y.id === x.id); if (st && st.search && !x.search) x.search = st.search; }
+  return f.sources;
 }
 const saveSources = (ctx, list) => ctx.data.write('sources.json', { sources: list });
 
@@ -249,7 +252,7 @@ exports.gather = async ({ search, kind, words, page }, ctx) => {
       if (!p || p.pathname.replace(/\/+$/, '') === '' || /\/(go|out|ad|ads|sponsor)\b|[?&](utm_|ref=)|sponsor/i.test(c.href)) return false; // home links, ads
       if (/\/(letters?|newsletter|blog|articles?|news|category|categories|tags?|authors?|users?|profile|collections?|jobs|pricing|about|login|signup|submit)(\/|$)/i.test(p.pathname)) return false; // the gallery's own pages
       if (host(c.href) !== root && host(c.href) !== host(v.url)) return false; // off the site: ads, other galleries
-      return c.title && !/^(lapa ninja|land-book|awwwards|one page love|siteinspire)$/i.test(c.title);
+      return c.title && !/^(lapa ninja|land-?book|awwwards|one page love|siteinspire|webflow|framer)\b/i.test(c.title) && !/try ai|templates?$|sponsored/i.test(c.title);
     });
     const seen = new Set();
     const pick = cards.filter((c) => { const k = c.href.replace(/\/+$/, ''); if (seen.has(k) || have.has(k)) return false; seen.add(k); have.add(k); return true; }).slice(0, v.src.limit || 6);

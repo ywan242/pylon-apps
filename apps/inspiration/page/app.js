@@ -110,7 +110,7 @@ async function askAgent(id, ask, o) {
     ? `Find more ${KINDS[o.like.kind].toLowerCase()} like “${o.like.title}” (${o.like.url}) for search ${id}. The ask: “${ask}”. Run pyl inspiration guide first and follow it, for that one kind.`
     : `Find design examples for search ${id}. The ask: “${ask}”. Run pyl inspiration guide first and follow it: pick the kind of example it needs, then look.`;
   const title = o.like ? `More like “${short(o.like.title, 30)}”` : short(ask, 50);
-  const r = await pylon.agent.ask(text, { files: [`searches/${id}/`], title });
+  const r = await pylon.agent.ask(text, { files: [`searches/${id}/`], title, fast: true }); // a quick job the person watches: a small, fast model
   S.mine.set(r.id, { search: id });
 }
 function openSearch(id) {
@@ -131,7 +131,8 @@ function busy(id) {
   return S.asks.some((a) => (a.state === 'queued' || a.state === 'working') &&
     ((S.mine.get(a.id) || {}).search === id || (a.files || []).some((f) => f.replace(/\/+$/, '') === `searches/${id}`)));
 }
-const syncBusy = () => $('#q-form').classList.toggle('busy', S.view === 'results' && !!S.search && busy(S.search));
+let lastDone = false; // the open search's kinds are all done: the bar's line stops though the agent may still be wrapping up
+const syncBusy = () => $('#q-form').classList.toggle('busy', S.view === 'results' && !!S.search && busy(S.search) && !lastDone);
 
 // ---- Home: your saved examples, newest first; before any, what searches found; before those, nothing
 async function renderHome() {
@@ -167,6 +168,8 @@ async function renderResults() {
   const kinds = [...new Set([...s.kinds, ...Object.keys(counts)])];
   if (S.kind !== 'all' && !kinds.includes(S.kind)) S.kind = 'all';
   const prog = s.progress || {};
+  lastDone = kinds.length > 0 && kinds.every((k) => prog[k] && prog[k].done);
+  syncBusy();
   const tab = (k, label, n) => {
     const p = k === 'all' ? null : prog[k];
     const live = working && k !== 'all' && !(p && p.done);
@@ -191,7 +194,9 @@ async function renderResults() {
     return t;
   }));
   seen.set(s.id, new Set(s.items.map((x) => x.id)));
-  if (working) {
+  // Placeholders while a kind is still being looked for (or none is chosen yet).
+  const looking = working && (!kinds.length || kinds.some((k) => !(prog[k] && prog[k].done)));
+  if (looking) {
     const n = Math.max(4, 10 - items.length);
     for (let i = 0; i < n; i++) wall.append(h('div', { class: 'ph', style: `height:${[220, 150, 280, 180, 240, 160, 200, 260, 170, 230][(items.length + i) % 10]}px` }));
   }

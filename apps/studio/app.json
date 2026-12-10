@@ -30,13 +30,14 @@
       "does": "change"
     },
     "render": {
-      "about": "render an object and save the picture; gives its path to look at. --view front|back|left|right|top|close or \"az,el,dist\"; --sheet for 12 angles in one picture",
+      "about": "render an object and save the picture; gives its path to look at. --view front|back|left|right|top|close or \"az,el,dist\"; --sheet for 12 angles in one picture; --renderer webgpu for light that bounces between surfaces (slower)",
       "args": {
         "object": "text",
         "view": "text?",
         "sheet": "boolean?",
         "setting": "text?",
-        "size": "number?"
+        "size": "number?",
+        "renderer": "text?"
       },
       "does": "read"
     },
@@ -78,11 +79,12 @@
       "does": "change"
     },
     "export": {
-      "about": "write the model as GLB, or a picture as PNG, into the object's export/ folder",
+      "about": "write the model as GLB, or a picture as PNG, into the object's export/ folder; --renderer webgpu for the picture with bounce light",
       "args": {
         "object": "text",
         "as": "text",
-        "size": "number?"
+        "size": "number?",
+        "renderer": "text?"
       },
       "does": "read"
     },
@@ -132,5 +134,7 @@
       "about": "A picture a saved Setting lays on its ground (ground.texture: \"settings/<file>.png\")."
     }
   },
-  "needs": []
+  "needs": [
+    "webgpu"
+  ]
 }

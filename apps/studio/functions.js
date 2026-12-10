@@ -132,6 +132,8 @@ WHAT THE PROTOTYPE TAUGHT
 - Glass bends only solid things behind it; on a plain background it looks like white plastic.
 - Metals need something to reflect: Studio white suits them less than Dark studio.
 - Check from every side, close up too: --sheet, --view close.
+- For the final picture, --renderer webgpu adds light bouncing between surfaces (a wood coaster
+  warms the mug's base) and cleaner edges; it's slower, so work in the default and finish with it.
 - Compare like with like: measure rather than eyeball two pictures with different Settings.
 - Make things generic: don't recreate a specific commercial product or set.`;
 
@@ -197,15 +199,21 @@ exports.new = async ({ brief, title, picture, setting }, ctx) => {
   return { id, title, folder: abs(ctx, `objects/${id}`), next: `Write ${abs(ctx, `objects/${id}/model.js`)}, then pyl studio check ${id} and pyl studio render ${id}.` };
 };
 
-exports.render = async ({ object, view, sheet, setting, size }, ctx) => {
+const rendererOf = (r) => {
+  const s = String(r || 'webgl').toLowerCase();
+  if (s !== 'webgl' && s !== 'webgpu') throw new Error('--renderer webgl or --renderer webgpu.');
+  return s;
+};
+exports.render = async ({ object, view, sheet, setting, size, renderer }, ctx) => {
   const o = await objectOf(ctx, object);
+  const rd = rendererOf(renderer);
   const v = viewOf(view, o.view);
   const px = Math.max(256, Math.min(2400, Math.round(size || (sheet ? 300 : 1200))));
-  const r = await job(ctx, 'render', { object, view: v, sheet: !!sheet, setting: setting || o.setting, saved: await savedSettings(ctx), size: px });
-  const name = sheet ? 'sheet' : (view ? slug(String(view)) || 'view' : 'main') + (setting ? '-' + slug(setting) : '');
+  const r = await job(ctx, 'render', { object, view: v, sheet: !!sheet, setting: setting || o.setting, saved: await savedSettings(ctx), size: px, renderer: rd });
+  const name = (sheet ? 'sheet' : (view ? slug(String(view)) || 'view' : 'main') + (setting ? '-' + slug(setting) : '')) + (rd === 'webgpu' ? '-webgpu' : '');
   const file = `objects/${object}/shots/${name}.jpg`;
   await ctx.data.write(file, r.jpg);
-  if (!sheet && !view && !setting) await ctx.data.write(`objects/${object}/shots/cover.jpg`, r.jpg);
+  if (!sheet && !view && !setting && rd === 'webgl') await ctx.data.write(`objects/${object}/shots/cover.jpg`, r.jpg);
   return { picture: abs(ctx, file), setting: r.setting, parts: r.parts, problems: r.problems.length ? r.problems : undefined, look: 'Open the picture and look hard; fix the biggest problem first.' };
 };
 
@@ -230,9 +238,9 @@ exports.materials = async (args, ctx) => (await job(ctx, 'library', {})).materia
 
 // The built-in Settings (their values are in the page: page/settings.js).
 const BUILT_IN = [
-  { name: 'Studio white', about: 'Soft even light on a white sweep' },
-  { name: 'Warm glow', about: 'Warm key light, light beams, glow on' },
-  { name: 'Dark studio', about: 'Rim lights on near black' },
+  { name: 'Studio white', about: 'Soft light on a white sweep' },
+  { name: 'Warm glow', about: 'Late sun on a wooden table' },
+  { name: 'Dark studio', about: 'Rim lights on black' },
 ];
 exports.settings = async ({ name }, ctx) => {
   const saved = await savedSettings(ctx);
@@ -258,7 +266,7 @@ exports.setting = async ({ object, use }, ctx) => {
   return `${o.title} is shown under ${name}.`;
 };
 
-exports.export = async ({ object, as, size }, ctx) => {
+exports.export = async ({ object, as, size, renderer }, ctx) => {
   const o = await objectOf(ctx, object);
   const kind = String(as || '').toLowerCase();
   if (kind !== 'glb' && kind !== 'png') throw new Error('--as glb or --as png.');
@@ -268,7 +276,7 @@ exports.export = async ({ object, as, size }, ctx) => {
     await ctx.data.write(`objects/${object}/export/${base}.glb`, r.glb);
     return { file: abs(ctx, `objects/${object}/export/${base}.glb`) };
   }
-  const r = await job(ctx, 'render', { object, view: viewOf('', o.view), setting: o.setting, saved: await savedSettings(ctx), size: Math.max(512, Math.min(4096, Math.round(size || 2048))), png: true });
+  const r = await job(ctx, 'render', { object, view: viewOf('', o.view), setting: o.setting, saved: await savedSettings(ctx), size: Math.max(512, Math.min(4096, Math.round(size || 2048))), png: true, renderer: rendererOf(renderer) });
   await ctx.data.write(`objects/${object}/export/${base}.png`, r.png);
   return { file: abs(ctx, `objects/${object}/export/${base}.png`) };
 };

@@ -3,7 +3,6 @@
 // glossy floor, bloom only on what glows, depth of field and a color grade. The live view and the
 // hidden render jobs each make one.
 import * as THREE from './three/three.module.js';
-import { OrbitControls } from './three/addons/controls/OrbitControls.js';
 import { Reflector } from './three/addons/objects/Reflector.js';
 import { EffectComposer } from './three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from './three/addons/postprocessing/RenderPass.js';
@@ -33,13 +32,13 @@ export class Stage {
     const scene = this.scene = new THREE.Scene();
     const camera = this.camera = new THREE.PerspectiveCamera(20, this.w / this.h, 0.05, 200);
     camera.layers.enable(STAGE);
-    if (o.live) {
-      const c = this.controls = new OrbitControls(camera, canvas);
-      c.enableDamping = true; c.dampingFactor = 0.08;
-      c.maxPolarAngle = Math.PI * 0.49; c.minDistance = 0.5; c.maxDistance = 14;
-    } else {
-      this.controls = { target: new THREE.Vector3(), update: () => camera.lookAt(this.controls.target) };
-    }
+    // The scene stays put; the object turns on a turntable. Dragging sideways turns it, up and
+    // down raises or lowers the camera (never below the table), scrolling moves closer.
+    this.turn = new THREE.Group(); scene.add(this.turn);
+    this.spin = 0; this.el = 0.17; this.dist = 1;
+    this.controls = Object.assign(new EventTarget(), { target: new THREE.Vector3(), update: () => this.tickControls() });
+    this.vel = { spin: 0, el: 0 };
+    if (o.live) this.hookPointer(canvas);
 
     /* Backdrop: a gradient in screen space, so it never shows an edge */
     this.bgU = { uRes: { value: new THREE.Vector2() }, uCenter: { value: new THREE.Color() }, uEdge: { value: new THREE.Color() },
@@ -83,7 +82,7 @@ export class Stage {
     /* Surface: a table or floor under the object (when the Setting has one), fading into the
        background at its edge, catching shadows and reflections like the rest */
     this.groundU = { uFade: { value: 1.6 } };
-    const gm = new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.6, transparent: true, depthWrite: false });
+    const gm = new THREE.MeshPhysicalMaterial({ color: 0x808080, roughness: 0.8, specularIntensity: 0.12, transparent: true, depthWrite: false });
     gm.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.groundU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = position.xz;');
@@ -228,7 +227,9 @@ export class Stage {
     this.ground.visible = !!G.color;
     if (G.color) {
       const m = this.ground.material;
-      m.color.set(G.color); m.roughness = G.roughness ?? 0.6;
+      // The floor's own shine comes from the reflection; its surface stays soft, so lights never
+      // show as hot spots on it.
+      m.color.set(G.color); m.roughness = Math.max(0.6, G.roughness ?? 0.8);
       this.groundU.uFade.value = G.size ?? 1.6;
       const want = G.texture ? this.fileUrl(G.texture) : '';
       if (want !== this.groundTex) {
@@ -264,9 +265,10 @@ export class Stage {
 
   // The model: fitted to 1 unit, standing at the origin.
   setModel(g) {
-    if (this.model) { this.scene.remove(this.model); }
+    if (this.model) { this.turn.remove(this.model); }
     this.model = g;
     if (!g) return;
+    this.turn.rotation.y = 0; this.turn.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3());
     const k = 1 / Math.max(s.x, s.y, s.z, 1e-6);
     g.scale.multiplyScalar(k);
@@ -275,35 +277,74 @@ export class Stage {
     g.updateMatrixWorld(true);
     const sp = g.userData.spill;
     for (const t of g.userData.tris || []) t.u.uTile.value = t.tile * g.scale.x;
-    if (sp) { sp.local.forEach(([p, w], i) => { const q = g.localToWorld(p.clone()); sp.u.uSpillP.value[i].set(q.x, q.y, q.z, w); }); sp.u.uSpillR.value = sp.radius * g.scale.x; }
-    this.scene.add(g);
-    // Each part's box, once: rings and pointing follow parts as the camera moves.
+    if (sp) sp.u.uSpillR.value = sp.radius * g.scale.x;
+    this.turn.add(g);
+    // The framing, from the object standing still (so it doesn't breathe as it turns).
+    const fb = new THREE.Box3().setFromObject(g);
+    this.fitC = fb.getCenter(new THREE.Vector3()); this.fitR = fb.getBoundingSphere(new THREE.Sphere()).radius;
+    // Each part's box on the turntable, once: rings and pointing follow parts as it turns.
     this.boxes = new Map();
     for (const c of g.children) if (c.userData.part) { const b = new THREE.Box3().setFromObject(c); if (!b.isEmpty()) this.boxes.set(c.userData.part, b); }
     this.applyGlow();
+    this.lastSpin = null;
+    this.placeTurn();
+  }
+  // After the turntable moves: glow spill, pictures and the contact shadow follow the object.
+  placeTurn() {
+    const g = this.model; if (!g) return;
+    this.turn.rotation.y = this.spin; this.turn.updateMatrixWorld(true);
+    if (this.lastSpin === this.spin) return;
+    this.lastSpin = this.spin;
+    const sp = g.userData.spill;
+    if (sp) sp.local.forEach(([p, w], i) => { const q = g.localToWorld(p.clone()); sp.u.uSpillP.value[i].set(q.x, q.y, q.z, w); });
+    if (g.userData.triM) g.userData.triM.value.copy(this.turn.matrixWorld).invert();
     this.contactShadow();
   }
 
-  // Camera: from a direction (az around, el up, in radians) at dist × the framing distance.
+  // A view: the object turned so the camera sees it from az (around, radians; 0.3 is the front
+  // view), the camera el up (radians), at dist × the framing distance. The camera itself always
+  // stands at the front, so the scene behind never changes.
   view(az = 0.3, el = 0.17, dist = 1) {
-    const g = this.model; if (!g) return;
-    const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), r = b.getBoundingSphere(new THREE.Sphere()).radius;
-    const fov = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    if (!this.model) return;
+    this.spin = 0.3 - az; this.el = el; this.dist = dist;
+    this.vel.spin = this.vel.el = 0;
+    this.place();
+  }
+  place() {
+    this.el = Math.min(1.3, Math.max(0.02, this.el)); this.dist = Math.min(3, Math.max(0.3, this.dist));
+    this.placeTurn();
+    const c = this.fitC, r = this.fitR, fov = THREE.MathUtils.degToRad(this.camera.fov / 2);
     const fit = r / Math.sin(Math.min(fov, Math.atan(Math.tan(fov) * this.camera.aspect)));
     this.controls.target.copy(c);
-    const d = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize();
-    this.camera.position.copy(c).add(d.multiplyScalar(fit * 0.82 * dist));
-    this.controls.update();
+    const d = new THREE.Vector3(Math.sin(0.3) * Math.cos(this.el), Math.sin(this.el), Math.cos(0.3) * Math.cos(this.el)).normalize();
+    this.camera.position.copy(c).add(d.multiplyScalar(fit * 0.82 * this.dist));
+    this.camera.lookAt(c);
   }
-  // Where the camera is now, as az, el, dist (to save or repeat a view).
+  // Where it's seen from now, as az, el, dist (to save or repeat a view).
   where() {
-    const g = this.model; if (!g) return null;
-    const t = this.controls.target, v = this.camera.position.clone().sub(t);
-    const b = new THREE.Box3().setFromObject(g), r = b.getBoundingSphere(new THREE.Sphere()).radius;
-    const fov = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    const fit = r / Math.sin(Math.min(fov, Math.atan(Math.tan(fov) * this.camera.aspect)));
-    const len = v.length();
-    return { az: Math.atan2(v.x, v.z), el: Math.asin(v.y / len), dist: len / (fit * 0.82) };
+    if (!this.model) return null;
+    return { az: 0.3 - this.spin, el: this.el, dist: this.dist };
+  }
+  hookPointer(cv) {
+    let last = null;
+    cv.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; last = { x: e.clientX, y: e.clientY, t: performance.now() }; this.dragging = true; this.vel.spin = this.vel.el = 0; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', (e) => {
+      if (!last || !this.model) return;
+      const dx = e.clientX - last.x, dy = e.clientY - last.y, dt = Math.max(1, performance.now() - last.t);
+      last = { x: e.clientX, y: e.clientY, t: performance.now() };
+      this.spin += dx * 0.008; this.el += dy * 0.005;
+      this.vel.spin = (dx * 0.008) * Math.min(1, 16 / dt); this.vel.el = 0;
+      this.place(); this.controls.dispatchEvent(new Event('change'));
+    });
+    const up = () => { last = null; this.dragging = false; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', (e) => { if (!this.model) return; e.preventDefault(); this.dist *= Math.exp(e.deltaY * 0.0015); this.place(); this.controls.dispatchEvent(new Event('change')); }, { passive: false });
+  }
+  // Each frame: a flicked turntable slows to a stop.
+  tickControls() {
+    if (this.dragging || Math.abs(this.vel.spin) < 1e-4) { if (!this.dragging) this.vel.spin = 0; return; }
+    this.spin += this.vel.spin; this.vel.spin *= 0.92;
+    this.place(); this.controls.dispatchEvent(new Event('change'));
   }
 
   contactShadow() {
@@ -326,6 +367,7 @@ export class Stage {
 
   render() {
     const off = this.off, S = this.S || {};
+    this.placeTurn();
     this.refl.visible = this.reflection > 0 && !off.has('reflection');
     this.shadowFloor.visible = !off.has('shadow'); this.csPlane.visible = !off.has('shadow');
     this.gtao.enabled = !off.has('ao');
@@ -366,7 +408,7 @@ export class Stage {
     if (!b) return null;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i < 8; i++) {
-      const p = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(this.camera);
+      const p = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(this.turn.matrixWorld).project(this.camera);
       if (p.z > 1) continue;
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
     }
@@ -386,7 +428,7 @@ export class Stage {
   }
   // Many angles in one picture (four sides at three heights, the bottom row close up).
   sheet(cols = 4, rows = 3, px = 300) {
-    const keep = { p: this.camera.position.clone(), t: this.controls.target.clone() };
+    const keep = this.where();
     const out = document.createElement('canvas'); out.width = cols * px; out.height = rows * px;
     const g = out.getContext('2d'), src = this.renderer.domElement;
     const elev = [0.12, 0.45, 0.1];
@@ -397,7 +439,7 @@ export class Stage {
       const s = Math.min(src.width, src.height);
       g.drawImage(src, (src.width - s) / 2, (src.height - s) / 2, s, s, c * px, r * px, px, px);
     }
-    this.camera.position.copy(keep.p); this.controls.target.copy(keep.t); this.controls.update();
+    if (keep) this.view(keep.az, keep.el, keep.dist);
     return out;
   }
   // The average color of a region (fractions of the picture), after a fresh render.

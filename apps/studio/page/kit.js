@@ -204,6 +204,8 @@ export function makeKit(o = {}) {
 
     build() {
       const group = new THREE.Group(), mats = new Map(), lights = [], loads = [], texs = new Map(), tris = [];
+      // Where the object stands (the stage's turntable): pictures stay put on it as it turns.
+      const triM = { value: new THREE.Matrix4() };
       // Each picture loads once; its parts start on plain white and get it when it's in.
       const wc = document.createElement('canvas'); wc.width = wc.height = 4; const wg = wc.getContext('2d'); wg.fillStyle = '#fff'; wg.fillRect(0, 0, 4, 4);
       const white = new THREE.CanvasTexture(wc); white.wrapS = white.wrapT = THREE.RepeatWrapping;
@@ -229,7 +231,7 @@ export function makeKit(o = {}) {
           if (adj.texture) {
             if (adj.wrap === 'uv') { m.map = white; textureOf(adj.texture, true, adj.repeat, (t) => { m.map = t; }); }
             else {
-              m.map = null; m.userData.tri = { tile: adj.tile || 8, u: { uTri: { value: white }, uTile: { value: adj.tile || 8 } } }; tris.push(m.userData.tri);
+              m.map = null; m.userData.tri = { tile: adj.tile || 8, u: { uTri: { value: white }, uTile: { value: adj.tile || 8 }, uTriM: triM } }; tris.push(m.userData.tri);
               const u = m.userData.tri.u; textureOf(adj.texture, false, null, (t) => { u.uTri.value = t; });
             }
             m.color.set(c == null ? 0xffffff : c);
@@ -270,12 +272,12 @@ export function makeKit(o = {}) {
             // direction: no UVs needed, the same size everywhere.
             Object.assign(sh.uniforms, tri.u);
             sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-varying vec3 vTriP; varying vec3 vTriN;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+uniform mat4 uTriM; varying vec3 vTriP; varying vec3 vTriN;`).replace('#include <begin_vertex>', `#include <begin_vertex>
 { mat4 im = mat4(1.0);
 #ifdef USE_INSTANCING
   im = instanceMatrix;
 #endif
-  vTriP = (modelMatrix * im * vec4(position, 1.0)).xyz; vTriN = normalize(mat3(modelMatrix) * mat3(im) * normal); }`);
+  vTriP = (uTriM * modelMatrix * im * vec4(position, 1.0)).xyz; vTriN = normalize(mat3(uTriM) * mat3(modelMatrix) * mat3(im) * normal); }`);
             sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D uTri; uniform float uTile; varying vec3 vTriP; varying vec3 vTriN;`).replace('#include <map_fragment>', `#include <map_fragment>
 { vec3 w = pow(abs(normalize(vTriN)), vec3(4.0)); w /= (w.x + w.y + w.z);
@@ -303,6 +305,7 @@ uniform vec4 uSpillP[${N}]; uniform int uSpillN; uniform float uSpillR, uSpillI;
       group.userData.problems = problems;
       group.userData.ready = Promise.all(loads);
       group.userData.tris = tris; // the stage scales their tile with the model
+      group.userData.triM = triM; // and sets where the turntable stands
       group.userData.parts = [...parts.values()].filter((p) => p.inst.size || p.meshes.length).map((p) => {
         const names = new Set();
         for (const { mat } of p.inst.values()) names.add(JSON.parse(mat)[0]);

@@ -50,15 +50,26 @@ const stageFile = (p) => (String(p).startsWith('settings/') ? pylon.data(p) : p)
 
 /* ---------- Jobs (ctx.page.run in its functions) ---------- */
 let J = null;
-function jobStage(w, h) {
-  if (J && (J.w !== w || J.h !== h)) { J.dispose(); J = null; }
-  if (!J) J = new Stage(document.createElement('canvas'), { width: w, height: h, pixelRatio: 1, file: stageFile });
+// WebGL by default; WebGPU (stage-gpu.js, loaded only when asked for) for pictures with bounce light.
+async function jobStage(w, h, renderer) {
+  const gpu = renderer === 'webgpu';
+  if (J && (J.w !== w || J.h !== h || J.gpu !== gpu)) { J.dispose(); J = null; }
+  if (!J) {
+    if (gpu) {
+      const { GpuStage, webgpuReady } = await import('./stage-gpu.js');
+      const why = await webgpuReady();
+      if (why) throw new Error(`${why} Render without --renderer webgpu.`);
+      J = new GpuStage(document.createElement('canvas'), { width: w, height: h, pixelRatio: 1, file: stageFile });
+      await J.renderer.init(); J.inited = true;
+    } else J = new Stage(document.createElement('canvas'), { width: w, height: h, pixelRatio: 1, file: stageFile });
+    J.gpu = gpu;
+  }
   return J;
 }
 async function staged(a, w, h) {
   const g = await buildModel(a.object);
   if (!g) throw new Error(`${a.object} has no model.js yet: write it first (pyl studio show ${a.object} gives the path).`);
-  const st = jobStage(w, h);
+  const st = await jobStage(w, h, a.renderer);
   const S = settingNamed(a.setting, a.saved);
   st.off = new Set(a.without || []);
   st.setSetting(S); st.setModel(g);
@@ -70,8 +81,8 @@ async function staged(a, w, h) {
 pylon.jobs.on('render', async (a) => {
   const size = a.size || 1200;
   const { st, g, S } = await staged(a, a.sheet ? 600 : size, a.sheet ? 600 : size);
-  const c = a.sheet ? st.sheet(4, 3, size) : st.grab();
-  const out = { setting: S.name, parts: g.userData.parts.map((p) => `${p.name}: ${p.materials.join(', ')}${p.textures.length ? ` (${p.textures.join(', ')})` : ''}`), problems: g.userData.problems };
+  const c = a.sheet ? await st.sheet(4, 3, size) : await st.grab();
+  const out = { setting: S.name, renderer: st.gpu ? 'webgpu' : 'webgl', parts: g.userData.parts.map((p) => `${p.name}: ${p.materials.join(', ')}${p.textures.length ? ` (${p.textures.join(', ')})` : ''}`), problems: g.userData.problems };
   if (a.png) out.png = await toBlob(c, 'image/png'); else out.jpg = await toBlob(c, 'image/jpeg', 0.92);
   return out;
 });

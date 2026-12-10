@@ -1,5 +1,36 @@
 {
   "v": 1,
-  "at": "2026-12-07T04:12:38.684Z",
-  "apps": []
+  "at": "2026-12-10T22:33:30.917Z",
+  "apps": [
+    {
+      "id": "inspiration",
+      "cmd": "inspiration",
+      "name": "Inspiration",
+      "about": "Design examples for what you're making (sites, app screens, motion, type, logos, photos). Worth a look before designing something: pyl inspiration guide",
+      "blurb": "Design examples for what you're making",
+      "cat": "Design",
+      "notes": "Searches itself: finds the best words, judges results as they load, loads more as you scroll",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUuMzYiIGZpbGw9IiM4NDU3QzciLz48cmVjdCB4PSIwLjUiIHk9IjAuNSIgd2lkdGg9IjYzIiBoZWlnaHQ9IjYzIiByeD0iMTQuODYiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgwLDAsMCwwLjA4KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEyLjE2IDEyLjE2KSBzY2FsZSgxLjY1MzMzMzMzMzMzMzMzMzMpIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS4yNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNS41IDguNWg5YTIgMiAwIDAgMSAyIDJ2Ny41YTIgMiAwIDAgMS0yIDJoLTlhMiAyIDAgMCAxLTItMnYtNy41YTIgMiAwIDAgMSAyLTJ6Ii8+PHBhdGggZD0iTTcuNSA1aDEwYTIuNSAyLjUgMCAwIDEgMi41IDIuNVYxNSIvPjxwYXRoIGQ9Ik0zLjUgMTcuMjVsMy41LTMuMjUgMi41IDIuMjUgMi0xLjc1IDMuNSAzLjI1Ii8+PHBhdGggZD0iTTExLjUgMTJhMS4yNSAxLjI1IDAgMSAwIDIuNSAwIDEuMjUgMS4yNSAwIDEgMC0yLjUgMCIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSJub25lIi8+PC9nPjwvc3ZnPg==",
+      "v": 9,
+      "api": 1,
+      "size": 99182,
+      "sha256": "dd623213a021e2dcfac78a1f11856e473b41b1e544b27c0f385b52d6ffab977b",
+      "file": "apps/inspiration-9.json"
+    },
+    {
+      "id": "studio",
+      "cmd": "studio",
+      "name": "Studio",
+      "about": "3D objects agents make and dress with the best materials, rendered like product shots. Read first: pyl studio guide",
+      "blurb": "3D objects agents make and dress with the best materials",
+      "cat": "Design",
+      "notes": "First version: describe an object; an agent builds it, picks its materials and renders it. Point at a part to ask for a change.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjM2EzYjQyIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTYxNzFhIi8+PC9saW5lYXJHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9ImIiIGN4PSIuMzgiIGN5PSIuMzIiIHI9Ii43Ij48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmQ5YTgiLz48c3RvcCBvZmZzZXQ9Ii40NSIgc3RvcC1jb2xvcj0iI2YwOGE0YiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzlhM2ExYSIvPjwvcmFkaWFsR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGVsbGlwc2UgY3g9IjMyIiBjeT0iNDgiIHJ4PSIxNSIgcnk9IjMuNSIgZmlsbD0iIzAwMCIgb3BhY2l0eT0iLjQ1Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMCIgcj0iMTUiIGZpbGw9InVybCgjYikiLz48ZWxsaXBzZSBjeD0iMjYiIGN5PSIyMyIgcng9IjUiIHJ5PSIzIiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuNTUiIHRyYW5zZm9ybT0icm90YXRlKC0zMCAyNiAyMykiLz48L3N2Zz4K",
+      "v": 1,
+      "api": 1,
+      "size": 2921673,
+      "sha256": "fb5dff3a07dfc057ac26676bcfb8850a5bfa6a37aaf20909e3af6ac511e516cf",
+      "file": "apps/studio-1.json"
+    }
+  ]
 }

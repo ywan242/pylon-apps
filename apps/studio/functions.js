@@ -1,0 +1,278 @@
+// Studio's functions: its objects (data/objects/<id>/), its Settings (data/settings/), and the work
+// only the page can do (render, check, measure, export) handed to it with ctx.page.run.
+
+const slug = (s, n) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, n || 40).replace(/-+$/, '');
+const who = (ctx) => (ctx.by.agent ? `${ctx.by.name} · ${ctx.by.agent}` : ctx.by.name);
+const idOk = (id) => { if (!/^[a-z0-9-]{1,60}$/.test(String(id || ''))) throw new Error(`“${id}” isn’t an object id. pyl studio list shows them.`); return id; };
+const abs = (ctx, rel) => (ctx.dataDir ? `${ctx.dataDir}/${rel}` : `data/${rel}`);
+
+async function objectOf(ctx, id) {
+  idOk(id);
+  const o = await ctx.data.read(`objects/${id}/object.json`, null);
+  if (!o) throw new Error(`No object “${id}”. pyl studio list shows them.`);
+  return o;
+}
+async function savedSettings(ctx) {
+  const out = [];
+  for (const n of await ctx.data.list('settings')) {
+    if (!n.endsWith('.json')) continue;
+    const s = await ctx.data.read(`settings/${n}`, null);
+    if (s && s.name) out.push(s);
+  }
+  return out;
+}
+// A view by name, or "az,el,dist" (radians, and 1 frames the whole object).
+const VIEWS = { front: [0.3, 0.17, 1], back: [0.3 + Math.PI, 0.17, 1], left: [0.3 - Math.PI / 2, 0.17, 1], right: [0.3 + Math.PI / 2, 0.17, 1], top: [0.3, 1.2, 1], close: [0.3, 0.25, 0.55] };
+function viewOf(v, own) {
+  if (!v) return own && typeof own.az === 'number' ? [own.az, own.el ?? 0.17, own.dist ?? 1] : VIEWS.front;
+  const s = String(v).trim().toLowerCase();
+  if (VIEWS[s]) return VIEWS[s];
+  const n = s.split(/[\s,]+/).map(Number);
+  if (n.length >= 2 && n.every((x) => Number.isFinite(x))) return [n[0], n[1], n[2] || 1];
+  throw new Error(`“${v}” isn’t a view: front, back, left, right, top, close, or "az,el,dist" in radians.`);
+}
+async function job(ctx, name, args) {
+  const r = await ctx.page.run(name, args);
+  if (r && r.error) throw new Error(r.error);
+  return r;
+}
+
+const GUIDE = `Studio: 3D objects you make for the person, dressed in the best materials.
+
+The person only says what they want ("a brick holiday tree with warm lights", "this mug in
+brushed steel") and looks at the result. You make the model, choose every material and the
+Setting, and render, look and fix until it looks like a finished product photo. They never pick
+materials or tune lights; don't ask them to.
+
+MAKING ONE
+1. The object: the person may have made it from Studio's home (you were given its folder), or
+   make it: pyl studio new --brief "…" [--title "…"] [--picture @look.png]. A picture shows how it
+   should look: match it.
+2. Write objects/<id>/model.js (pyl studio show <id> gives the path):
+     export function build(k, THREE) {
+       k.part('Body', { material: 'ceramic/glaze', color: '#f2efe8' });
+       k.lathe(0, 0, 0, [[0, 0], [4, 0], [4.2, 9], [3.9, 9.2]], null);
+       k.part('Handle', { material: 'ceramic/glaze' });
+       k.tube([[4, 7, 0], [6, 6, 0], [6, 3, 0], [4, 2, 0]], 0.5, null);
+     }
+   Name every part as a person would ("Star", "Bulbs", "Handle", "Base"): people point at parts
+   by these names, and each part has its own material.
+3. pyl studio check <id>: fix every problem it lists.
+4. pyl studio render <id>: open the picture it gives and look hard. pyl studio render <id> --sheet
+   shows 12 angles; one angle hides problems (a star that's a thin blade from the side).
+5. Fix the biggest problem first. Decide whether it's the MODEL (shape, parts, colors,
+   materials: edit model.js) or the SETTING (light, background, glow, finish: pick another, or
+   save your own). Mixing them up wastes rounds. When your eyes disagree with a picture, measure:
+   pyl studio measure <id> --region "0.4,0.3,0.6,0.5" [--without bloom].
+6. Repeat until it looks right, not a fixed count (stop by 20 rounds). Keep short notes in
+   objects/<id>/notes.md so later changes build on them.
+7. Pick the Setting that suits it: pyl studio setting <id> --use "Warm glow". Then
+   pyl studio render <id> once more: the main view with its own Setting is the picture home shows.
+
+A CHANGE ON A PART
+The person points at a part and asks ("make the star glass"). The ask names the object and the
+part as "<Object> › <Part>". Change that part (its material, color or shape), render a view where
+it's clear (--view close, or "az,el,dist" facing it), check it looks right, and say in a line
+what you did. Keep the part's name, so the person's pin stays on it.
+
+THE KIT (k)
+Units: 1 = one stud (8 mm). Brick methods take y in plates (a plate 0.4, a brick 3 plates).
+  k.part(name, { material, color, roughness, metalness, glow })   everything after belongs to it
+  Bricks: k.brick(x, y, z, w, d, h=3, color, o)  k.plate  k.tile  k.stud(x, y, z, color)
+    k.branch(cx, y, cz, angle, len, w, droop, color, o) → tip   k.leaf(…) → tip
+    k.sphere(x, y, z, r, color)  k.cylinder(x, y, z, r, hPlates, color, { rTop })  k.cone
+    k.bauble  k.bulb(x, y, z, angle, color)  k.candyCane  k.snowflake  k.bow  k.star(x, y, z, r, depth, color, { angle, spill })
+    k.glowAt(x, y, z, weight)   lights what's near (bulbs and stars do this already)
+  Shapes (plain units, y too): k.roundBox(x, y, z, w, h, d, radius, color, o)  (bottom centre)
+    k.lathe(x, y, z, [[r, y], …], color)   turned around y: cups, vases, bottles, lamps
+    k.tube([[x, y, z], …], r, color, { closed })   handles, cables, rails
+    k.mesh(geometry, color, o)   any THREE geometry, already placed
+  Colors: names (red, white, gold, darkGreen, transYellow, …), '#rrggbb' or 0xrrggbb. With
+  color null, the material's own color is used.
+  Per piece, o.material overrides the part's material; o.glow makes it glow.
+The model is fitted to the view whatever its size; real proportions keep it believable.
+
+MATERIALS (pyl studio materials)
+Choose what the real thing would be made of: plastic/brick, plastic/matte, plastic/soft-touch,
+plastic/clear, metal/polished, metal/brushed, metal/gold, metal/chrome, paint/gloss,
+ceramic/glaze, ceramic/matte, glass/clear, glass/frosted, wood/oak, wood/walnut, fabric/cloth,
+paper/matte, rubber, stone/concrete, light (glows). A part's color tints its material.
+
+SETTINGS (pyl studio settings)
+Built in: Studio white (even light on white), Warm glow (warm light, beams, glow), Dark studio
+(rim light on near black). To make one, save data/settings/<name>.json: copy
+pyl studio settings --name "Studio white" and change it; give it a name and a one-line about.
+
+WHAT THE PROTOTYPE TAUGHT
+- Less gloss reads as more color: strong clear coats reflect the studio and turn colors pastel.
+- Many glowing parts merge into haze: dim them (glow: 0.4) rather than adding light.
+- Glass bends only solid things behind it; on a plain background it looks like white plastic.
+- Metals need something to reflect: Studio white suits them less than Dark studio.
+- Check from every side, close up too: --sheet, --view close.
+- Compare like with like: measure rather than eyeball two pictures with different Settings.
+- Make things generic: don't recreate a specific commercial product or set.`;
+
+exports.guide = async () => GUIDE;
+
+exports.list = async (args, ctx) => {
+  const out = [];
+  for (const id of await ctx.data.list('objects')) {
+    const o = await ctx.data.read(`objects/${id}/object.json`, null);
+    if (!o) continue;
+    const shots = await ctx.data.list(`objects/${id}/shots`);
+    out.push({ id, title: o.title, brief: o.brief, setting: o.setting, made: o.made, changed: o.changed || o.made, cover: (() => { const c = shots.includes('cover.jpg') ? 'cover.jpg' : shots.find((f) => /^main.*\.jpg$/.test(f)); return c ? `objects/${id}/shots/${c}` : ''; })() });
+  }
+  return out.sort((a, b) => b.changed - a.changed);
+};
+
+exports.show = async ({ object }, ctx) => {
+  const o = await objectOf(ctx, object);
+  const files = await ctx.data.list(`objects/${object}`);
+  const shots = await ctx.data.list(`objects/${object}/shots`);
+  return Object.assign({ id: object }, o, {
+    folder: abs(ctx, `objects/${object}`),
+    model: files.includes('model.js') ? abs(ctx, `objects/${object}/model.js`) : '(none yet: write model.js here)',
+    picture: o.picture ? abs(ctx, `objects/${object}/${o.picture}`) : '',
+    shots: shots.map((n) => abs(ctx, `objects/${object}/shots/${n}`)),
+    notes: files.includes('notes.md') ? abs(ctx, `objects/${object}/notes.md`) : '',
+  });
+};
+
+function pictureExt(b) {
+  if (!b || b.length < 4) return '';
+  if (b[0] === 0x89 && b[1] === 0x50) return 'png';
+  if (b[0] === 0xff && b[1] === 0xd8) return 'jpg';
+  if (b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57) return 'webp';
+  if (b[0] === 0x47 && b[1] === 0x49) return 'gif';
+  return '';
+}
+exports.new = async ({ brief, title, picture, setting }, ctx) => {
+  brief = String(brief || '').trim();
+  if (!brief && !(picture && (picture.bytes || picture).length)) throw new Error('Say what to make: --brief "…" (and --picture @look.png if you have one).');
+  if (!title) {
+    // The thing itself: "A ceramic mug with a speckled glaze, on a coaster" → "Ceramic mug".
+    const words = (brief || 'New object').replace(/[.!?;:,].*$/s, '')
+      .replace(/^(please\s+)?((make|build|create|model|design)\s+(me\s+)?)?/i, '')
+      .replace(/\s+(with|on|in|that|which|for|made|sitting|standing|under|from|of a|like)\b.*$/i, '')
+      .replace(/^(an?|the|some)\s+/i, '').split(/\s+/).slice(0, 5).join(' ') || 'New object';
+    title = words.charAt(0).toUpperCase() + words.slice(1);
+  }
+  title = String(title).trim().slice(0, 80);
+  const have = new Set(await ctx.data.list('objects'));
+  let id = slug(title) || 'object', n = 2;
+  while (have.has(id)) id = `${slug(title) || 'object'}-${n++}`;
+  const o = { title, brief, setting: setting || 'Studio white', made: Date.now(), changed: Date.now(), by: who(ctx) };
+  const pic = picture && (picture.bytes || picture);
+  if (pic && pic.length) {
+    const ext = pictureExt(pic);
+    if (!ext) throw new Error('The picture should be a PNG, JPEG, WebP or GIF.');
+    await ctx.data.write(`objects/${id}/picture.${ext}`, pic);
+    o.picture = `picture.${ext}`;
+  }
+  await ctx.data.write(`objects/${id}/object.json`, o);
+  ctx.emit('object.added', { object: id, title });
+  return { id, title, folder: abs(ctx, `objects/${id}`), next: `Write ${abs(ctx, `objects/${id}/model.js`)}, then pyl studio check ${id} and pyl studio render ${id}.` };
+};
+
+exports.render = async ({ object, view, sheet, setting, size }, ctx) => {
+  const o = await objectOf(ctx, object);
+  const v = viewOf(view, o.view);
+  const px = Math.max(256, Math.min(2400, Math.round(size || (sheet ? 300 : 1200))));
+  const r = await job(ctx, 'render', { object, view: v, sheet: !!sheet, setting: setting || o.setting, saved: await savedSettings(ctx), size: px });
+  const name = sheet ? 'sheet' : (view ? slug(String(view)) || 'view' : 'main') + (setting ? '-' + slug(setting) : '');
+  const file = `objects/${object}/shots/${name}.jpg`;
+  await ctx.data.write(file, r.jpg);
+  if (!sheet && !view && !setting) await ctx.data.write(`objects/${object}/shots/cover.jpg`, r.jpg);
+  return { picture: abs(ctx, file), setting: r.setting, parts: r.parts, problems: r.problems.length ? r.problems : undefined, look: 'Open the picture and look hard; fix the biggest problem first.' };
+};
+
+exports.check = async ({ object }, ctx) => {
+  await objectOf(ctx, object);
+  const r = await job(ctx, 'check', { object });
+  return Object.assign(r, { ok: !r.problems.length });
+};
+
+exports.measure = async ({ object, region, without, view, setting }, ctx) => {
+  const o = await objectOf(ctx, object);
+  const q = String(region || '').split(/[\s,]+/).map(Number);
+  if (q.length !== 4 || q.some((x) => !(x >= 0 && x <= 1))) throw new Error('--region is "x0,y0,x1,y1", fractions of the picture from its top left (0 to 1).');
+  const off = (without || []).map(String);
+  const OK = ['bloom', 'dof', 'ao', 'grade', 'glow', 'spill', 'shadow', 'reflection', 'beams'];
+  const bad = off.filter((x) => !OK.includes(x));
+  if (bad.length) throw new Error(`--without takes ${OK.join(', ')}.`);
+  return job(ctx, 'measure', { object, region: q, without: off, view: viewOf(view, o.view), setting: setting || o.setting, saved: await savedSettings(ctx) });
+};
+
+exports.materials = async (args, ctx) => (await job(ctx, 'library', {})).materials;
+
+// The built-in Settings (their values are in the page: page/settings.js).
+const BUILT_IN = [
+  { name: 'Studio white', about: 'Soft even light on a white sweep' },
+  { name: 'Warm glow', about: 'Warm key light, light beams, glow on' },
+  { name: 'Dark studio', about: 'Rim lights on near black' },
+];
+exports.settings = async ({ name }, ctx) => {
+  const saved = await savedSettings(ctx);
+  const all = BUILT_IN.map((s) => Object.assign({ builtIn: true }, s)).concat(saved);
+  if (name) {
+    const s = all.find((x) => x.name.toLowerCase() === String(name).toLowerCase());
+    if (!s) throw new Error(`No Setting “${name}”: ${all.map((x) => x.name).join(', ')}.`);
+    if (!s.builtIn) return s;
+    return (await job(ctx, 'library', {})).settings.find((x) => x.name === s.name);
+  }
+  return all.map((s) => ({ name: s.name, about: s.about || '', builtIn: !!s.builtIn }));
+};
+
+exports.setting = async ({ object, use }, ctx) => {
+  const o = await objectOf(ctx, object);
+  const saved = await savedSettings(ctx);
+  const names = BUILT_IN.map((s) => s.name).concat(saved.map((s) => s.name));
+  const name = names.find((n) => n.toLowerCase() === String(use || '').toLowerCase());
+  if (!name) throw new Error(`No Setting “${use}”: ${names.join(', ')}.`);
+  o.setting = name; o.changed = Date.now();
+  await ctx.data.write(`objects/${object}/object.json`, o);
+  ctx.emit('object.changed', { object });
+  return `${o.title} is shown under ${name}.`;
+};
+
+exports.export = async ({ object, as, size }, ctx) => {
+  const o = await objectOf(ctx, object);
+  const kind = String(as || '').toLowerCase();
+  if (kind !== 'glb' && kind !== 'png') throw new Error('--as glb or --as png.');
+  const base = slug(o.title) || object;
+  if (kind === 'glb') {
+    const r = await job(ctx, 'glb', { object });
+    await ctx.data.write(`objects/${object}/export/${base}.glb`, r.glb);
+    return { file: abs(ctx, `objects/${object}/export/${base}.glb`) };
+  }
+  const r = await job(ctx, 'render', { object, view: viewOf('', o.view), setting: o.setting, saved: await savedSettings(ctx), size: Math.max(512, Math.min(4096, Math.round(size || 2048))), png: true });
+  await ctx.data.write(`objects/${object}/export/${base}.png`, r.png);
+  return { file: abs(ctx, `objects/${object}/export/${base}.png`) };
+};
+
+exports.remove = async ({ object }, ctx) => {
+  const o = await objectOf(ctx, object);
+  await ctx.data.remove(`objects/${object}`);
+  return `Deleted ${o.title}.`;
+};
+
+exports.checkData = async ({ files }, ctx) => {
+  const bad = [];
+  const saved = await savedSettings(ctx);
+  const names = new Set(BUILT_IN.map((s) => s.name.toLowerCase()).concat(saved.map((s) => s.name.toLowerCase())));
+  for (const f of files || []) {
+    const m = /^objects\/([^/]+)\/object\.json$/.exec(f);
+    if (m) {
+      if (!/^[a-z0-9-]{1,60}$/.test(m[1])) bad.push(`objects/${m[1]}: an object's folder name is its id: lowercase letters, digits and dashes.`);
+      const o = await ctx.data.read(f, null);
+      if (o && o.setting && !names.has(String(o.setting).toLowerCase())) bad.push(`${f}: no Setting “${o.setting}” (built in, or in settings/).`);
+      if (o && o.picture && !(await ctx.data.list(`objects/${m[1]}`)).includes(o.picture)) bad.push(`${f}: its picture “${o.picture}” isn’t in its folder.`);
+    }
+    const s = /^settings\/([^/]+)\.json$/.exec(f);
+    if (s) {
+      const v = await ctx.data.read(f, null);
+      if (v && v.name && slug(v.name) !== s[1]) bad.push(`${f}: name it ${slug(v.name)}.json (its name in lowercase with dashes).`);
+    }
+  }
+  return bad;
+};

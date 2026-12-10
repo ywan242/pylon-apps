@@ -1,0 +1,34 @@
+{
+  "name": "Studio",
+  "cmd": "studio",
+  "about": "3D objects agents make and dress with the best materials, rendered like product shots. Read first: pyl studio guide",
+  "uses": {},
+  "functions": {
+    "guide": { "about": "how to make an object: the kit, the materials, the Settings and the render, look, fix loop. Read this first", "does": "read" },
+    "list": { "about": "the objects, newest first", "does": "read" },
+    "show": { "about": "one object: its brief, Setting, files and parts", "args": { "object": "text" }, "does": "read" },
+    "new": { "about": "make an object from a brief (and a picture of how it should look); then write its model.js", "args": { "brief": "text", "title": "text?", "picture": "file?", "setting": "text?" }, "does": "change" },
+    "render": { "about": "render an object and save the picture; gives its path to look at. --view front|back|left|right|top|close or \"az,el,dist\"; --sheet for 12 angles in one picture", "args": { "object": "text", "view": "text?", "sheet": "boolean?", "setting": "text?", "size": "number?" }, "does": "read" },
+    "check": { "about": "build the model and report its parts, materials and problems (bad material names, errors)", "args": { "object": "text" }, "does": "read" },
+    "measure": { "about": "the average color of a region of a render (fractions: \"x0,y0,x1,y1\"), with effects on or off (--without bloom --without dof …)", "args": { "object": "text", "region": "text", "without": "list?", "view": "text?", "setting": "text?" }, "does": "read" },
+    "materials": { "about": "the material library: each material's name and what it's for", "does": "read" },
+    "settings": { "about": "the Settings (built in and saved), or one Setting's values with --name", "args": { "name": "text?" }, "does": "read" },
+    "setting": { "about": "show an object under a Setting", "args": { "object": "text", "use": "text" }, "does": "change" },
+    "export": { "about": "write the model as GLB, or a picture as PNG, into the object's export/ folder", "args": { "object": "text", "as": "text", "size": "number?" }, "does": "read" },
+    "remove": { "about": "delete an object and its files", "args": { "object": "text" }, "does": "danger" }
+  },
+  "events": {
+    "object.added": "an object was made (keys: object, title)",
+    "object.changed": "an object's Setting or files changed (keys: object)"
+  },
+  "data": {
+    "objects/*/object.json": { "about": "One object: its title, the brief, its Setting and its saved camera view. The folder's name is the object's id.", "schema": "schemas/object.json" },
+    "objects/*/model.js": { "about": "The model as code: export function build(k, THREE) { … } with Studio's kit (pyl studio guide). Each part named with k.part('Name', { material })." },
+    "objects/*/notes.md": { "about": "The agent's own notes on the object: what was tried, what looked wrong, what changed. Not shown to the person." },
+    "objects/*/picture.*": { "about": "A picture the person gave of how it should look." },
+    "objects/*/shots/*": { "about": "Renders. cover.jpg is the picture home shows; render writes the others." },
+    "objects/*/export/*": { "about": "Exports: GLB models and PNG pictures." },
+    "settings/*.json": { "about": "A saved Setting: everything around the model (light, background, ground, glow, camera, finish). Same shape as pyl studio settings --name \"Studio white\".", "schema": "schemas/setting.json" }
+  },
+  "needs": []
+}

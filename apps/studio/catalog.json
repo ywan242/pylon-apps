@@ -1,0 +1,1 @@
+{ "v": 1, "blurb": "3D objects agents make and dress with the best materials", "cat": "Design", "notes": "First version: describe an object; an agent builds it, picks its materials and renders it. Point at a part to ask for a change.", "icon": "icon.svg" }

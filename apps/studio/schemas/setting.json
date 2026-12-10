@@ -1,0 +1,47 @@
+{
+  "type": "object",
+  "required": ["name"],
+  "additionalProperties": false,
+  "$defs": {
+    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "amount": { "type": "number", "minimum": 0, "maximum": 20 }
+  },
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 40, "description": "its name; the file's name is its name in lowercase with dashes" },
+    "about": { "type": "string", "maxLength": 80, "description": "one short line for the Setting menu" },
+    "light": {
+      "type": "object", "additionalProperties": false, "description": "studio panels around the model (brightness of each) and a sun for shadows",
+      "properties": {
+        "room": { "$ref": "#/$defs/color" }, "top": { "$ref": "#/$defs/amount" }, "key": { "$ref": "#/$defs/amount" }, "keyColor": { "$ref": "#/$defs/color" },
+        "fill": { "$ref": "#/$defs/amount" }, "rim": { "$ref": "#/$defs/amount" }, "rimColor": { "$ref": "#/$defs/color" }, "bounce": { "$ref": "#/$defs/amount" },
+        "strength": { "$ref": "#/$defs/amount", "description": "how strongly the panels light the model" },
+        "sun": { "type": "object", "additionalProperties": false, "properties": {
+          "strength": { "$ref": "#/$defs/amount" }, "from": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }, "color": { "$ref": "#/$defs/color" } } }
+      }
+    },
+    "background": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "center": { "$ref": "#/$defs/color" }, "edge": { "$ref": "#/$defs/color" },
+        "beams": { "type": "number", "minimum": 0, "maximum": 2 }, "beamColor": { "$ref": "#/$defs/color" },
+        "bokeh": { "type": "number", "minimum": 0, "maximum": 2 }, "bokehColor": { "$ref": "#/$defs/color" }
+      }
+    },
+    "ground": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "shadow": { "type": "number", "minimum": 0, "maximum": 1 }, "contact": { "type": "number", "minimum": 0, "maximum": 1 }, "reflection": { "type": "number", "minimum": 0, "maximum": 1 } }
+    },
+    "glow": {
+      "type": "object", "additionalProperties": false, "description": "how bright glowing parts are, the light they spill on what's near, and bloom",
+      "properties": { "strength": { "$ref": "#/$defs/amount" }, "spill": { "$ref": "#/$defs/amount" }, "bloom": { "type": "number", "minimum": 0, "maximum": 3 }, "bloomRadius": { "type": "number", "minimum": 0, "maximum": 1 } }
+    },
+    "camera": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "dof": { "type": "number", "minimum": 0, "maximum": 3, "description": "depth of field: 0 is all sharp" } }
+    },
+    "finish": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "exposure": { "type": "number", "minimum": 0.2, "maximum": 3 }, "contrast": { "type": "number", "minimum": 0.5, "maximum": 2 }, "saturation": { "type": "number", "minimum": 0, "maximum": 2 }, "vignette": { "type": "number", "minimum": 0, "maximum": 1 } }
+    }
+  }
+}

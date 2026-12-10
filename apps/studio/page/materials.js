@@ -56,7 +56,7 @@ export function makeMaterial(name, color, o = {}) {
   const c = new THREE.Color(color == null ? M.color : color);
   const p = Object.assign({ color: c }, M.p);
   for (const k of ['roughness', 'metalness', 'clearcoat', 'transmission', 'thickness', 'ior', 'sheen', 'anisotropy', 'opacity']) if (typeof o[k] === 'number') p[k] = o[k];
-  if (M.wood) { p.map = woodTexture(M.wood); p.color = new THREE.Color(color == null ? '#ffffff' : color).lerp(new THREE.Color('#ffffff'), 0.4); }
+  if (M.wood && !o.texture) { p.map = woodTexture(M.wood); p.color = new THREE.Color(color == null ? '#ffffff' : color).lerp(new THREE.Color('#ffffff'), 0.4); }
   if (p.sheen) p.sheenColor = c.clone().lerp(new THREE.Color('#ffffff'), 0.3);
   if (typeof o.opacity === 'number' && o.opacity < 1) p.transparent = true;
   const m = new THREE.MeshPhysicalMaterial(p);

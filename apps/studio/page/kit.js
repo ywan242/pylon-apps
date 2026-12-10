@@ -23,7 +23,9 @@ const studGeo = mergeGeometries([
   new THREE.CylinderGeometry(STUD_R - 0.04, STUD_R, STUD_H * 0.2, 24, 1, false).translate(0, STUD_H * 0.4, 0).toNonIndexed(),
 ]);
 
-export function makeKit() {
+// o.file(path): the URL of a file in the object's folder (its textures).
+export function makeKit(o = {}) {
+  const fileUrl = o.file || ((p) => p);
   const parts = new Map();      // name → { name, material, color, o, inst: Map, meshes: [] }
   const geos = new Map();
   const spills = [];            // [position, weight]: glowing things that light what's near them
@@ -42,6 +44,16 @@ export function makeKit() {
     for (const k of ['roughness', 'metalness', 'clearcoat', 'transmission', 'thickness', 'ior', 'sheen', 'anisotropy', 'opacity']) { const v = o[k] ?? p.o[k]; if (typeof v === 'number') adj[k] = v; }
     const glow = o.glow ?? p.o.glow;
     if (glow != null) adj.glow = glow;
+    // A picture on the surface: texture (a file in the object's folder), tile (its size in studs),
+    // wrap 'uv' to follow the shape's own UVs (a label around a mug) with repeat [u, v].
+    const tex = o.texture ?? p.o.texture;
+    if (tex) {
+      adj.texture = String(tex);
+      const tile = o.tile ?? p.o.tile, wrap = o.wrap ?? p.o.wrap, rep = o.repeat ?? p.o.repeat;
+      if (typeof tile === 'number' && tile > 0) adj.tile = tile;
+      if (wrap === 'uv') adj.wrap = 'uv';
+      if (Array.isArray(rep)) adj.repeat = rep.slice(0, 2).map(Number);
+    }
     return JSON.stringify([name, c, adj]);
   };
   const put = (gkey, make, color, m, o) => {
@@ -191,12 +203,39 @@ export function makeKit() {
     mesh(geometry, color, o = {}) { add(geometry, color, o); },
 
     build() {
-      const group = new THREE.Group(), mats = new Map(), lights = [];
+      const group = new THREE.Group(), mats = new Map(), lights = [], loads = [], texs = new Map(), tris = [];
+      // Each picture loads once; its parts start on plain white and get it when it's in.
+      const wc = document.createElement('canvas'); wc.width = wc.height = 4; const wg = wc.getContext('2d'); wg.fillStyle = '#fff'; wg.fillRect(0, 0, 4, 4);
+      const white = new THREE.CanvasTexture(wc); white.wrapS = white.wrapT = THREE.RepeatWrapping;
+      const textureOf = (path, uv, rep, use) => {
+        const k = path + (uv ? '|uv' + rep : '');
+        if (!texs.has(k)) {
+          const rec = { users: [] };
+          texs.set(k, rec);
+          loads.push(new THREE.TextureLoader().loadAsync(fileUrl(path)).then((t) => {
+            t.colorSpace = uv ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+            if (uv && rep) t.repeat.set(rep[0] || 1, rep[1] || 1);
+            t.needsUpdate = true;
+            for (const fn of rec.users) fn(t);
+          }, () => { problems.push(`No picture at ${path} (texture): make it first, e.g. pyl image make "…" --out <its folder>/${path}`); }));
+        }
+        texs.get(k).users.push(use);
+      };
       const matOf = (key) => {
         if (!mats.has(key)) {
           const [name, c, adj] = JSON.parse(key);
           let m;
           try { m = makeMaterial(name, c, adj); } catch (e) { problems.push(e.message); m = makeMaterial(DEFAULT_MATERIAL, c, adj); }
+          if (adj.texture) {
+            if (adj.wrap === 'uv') { m.map = white; textureOf(adj.texture, true, adj.repeat, (t) => { m.map = t; }); }
+            else {
+              m.map = null; m.userData.tri = { tile: adj.tile || 8, u: { uTri: { value: white }, uTile: { value: adj.tile || 8 } } }; tris.push(m.userData.tri);
+              const u = m.userData.tri.u; textureOf(adj.texture, false, null, (t) => { u.uTri.value = t; });
+            }
+            m.color.set(c == null ? 0xffffff : c);
+            m.userData.texture = adj.texture;
+            m.needsUpdate = true;
+          }
           if (m.userData.glow) lights.push(m);
           mats.set(key, m);
         }
@@ -222,10 +261,32 @@ export function makeKit() {
         uSpillR: { value: 2.4 }, uSpillI: { value: 1 }, uSpillC: { value: new THREE.Color(0xffb85c) } };
       const all = new Set();
       group.traverse((o) => { if (o.isMesh) all.add(o.material); });
-      for (const m of all) if (!m.userData.glow && !m.transmission) {
+      for (const m of all) {
+        const spill = !m.userData.glow && !m.transmission, tri = m.userData.tri;
+        if (!spill && !tri) continue;
         m.onBeforeCompile = (sh) => {
-          Object.assign(sh.uniforms, u);
-          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+          if (tri) {
+            // The picture projected from three sides in model space, blended by the surface's
+            // direction: no UVs needed, the same size everywhere.
+            Object.assign(sh.uniforms, tri.u);
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+varying vec3 vTriP; varying vec3 vTriN;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+{ mat4 im = mat4(1.0);
+#ifdef USE_INSTANCING
+  im = instanceMatrix;
+#endif
+  vTriP = (modelMatrix * im * vec4(position, 1.0)).xyz; vTriN = normalize(mat3(modelMatrix) * mat3(im) * normal); }`);
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform sampler2D uTri; uniform float uTile; varying vec3 vTriP; varying vec3 vTriN;`).replace('#include <map_fragment>', `#include <map_fragment>
+{ vec3 w = pow(abs(normalize(vTriN)), vec3(4.0)); w /= (w.x + w.y + w.z);
+  vec3 q = vTriP / uTile;
+  vec4 tx = texture2D(uTri, q.zy), ty = texture2D(uTri, q.xz), tz = texture2D(uTri, q.xy);
+  vec4 t = tx * w.x + ty * w.y + tz * w.z;
+  diffuseColor.rgb *= sRGBTransferEOTF(t).rgb; }`);
+          }
+          if (spill) {
+            Object.assign(sh.uniforms, u);
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec4 uSpillP[${N}]; uniform int uSpillN; uniform float uSpillR, uSpillI; uniform vec3 uSpillC;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 sp = -vViewPosition; float acc = 0.0;
   for (int i = 0; i < ${N}; i++) { if (i >= uSpillN) break;
@@ -233,17 +294,22 @@ uniform vec4 uSpillP[${N}]; uniform int uSpillN; uniform float uSpillR, uSpillI;
     float f = max(0.0, 1.0 - d / (uSpillR * sqrt(uSpillP[i].w))); f *= f;
     acc += f * uSpillP[i].w * (0.3 + 0.7 * max(0.0, dot(normal, L / max(d, 1e-4)))); }
   totalEmissiveRadiance += diffuseColor.rgb * uSpillC * uSpillI * (1.0 - exp(-acc)); }`);
+          }
         };
-        m.customProgramCacheKey = () => 'spill' + N;
+        m.customProgramCacheKey = () => (spill ? 'spill' + N : '') + (tri ? 'tri' : '');
       }
       group.userData.spill = { u, local: spills.slice(0, N), radius: 2.4 };
       group.userData.lights = lights;
       group.userData.problems = problems;
+      group.userData.ready = Promise.all(loads);
+      group.userData.tris = tris; // the stage scales their tile with the model
       group.userData.parts = [...parts.values()].filter((p) => p.inst.size || p.meshes.length).map((p) => {
         const names = new Set();
         for (const { mat } of p.inst.values()) names.add(JSON.parse(mat)[0]);
         for (const [, mat] of p.meshes) names.add(JSON.parse(mat)[0]);
-        return { name: p.name, materials: [...names] };
+        const textures = new Set();
+        for (const k of [...[...p.inst.values()].map((x) => x.mat), ...p.meshes.map((x) => x[1])]) { const t = JSON.parse(k)[2].texture; if (t) textures.add(t); }
+        return { name: p.name, materials: [...names], textures: [...textures] };
       });
       return group;
     },

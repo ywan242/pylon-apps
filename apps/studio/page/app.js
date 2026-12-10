@@ -23,9 +23,10 @@ async function buildModel(id) {
   try { mod = await import(`${url}?v=${Date.now()}${Math.random().toString(36).slice(2, 6)}`); }
   catch (e) { throw new Error(`model.js doesn’t load: ${e.message}`); }
   if (typeof mod.build !== 'function') throw new Error('model.js needs export function build(k, THREE) { … }.');
-  const k = makeKit();
+  const k = makeKit({ file: (p) => pylon.data(`objects/${id}/${String(p).replace(/^\/+/, '')}`) });
   try { await mod.build(k, THREE); } catch (e) { throw new Error(`model.js: ${e.message}${e.stack ? '\n' + String(e.stack).split('\n').slice(1, 3).join('\n') : ''}`); }
   const g = k.build();
+  await g.userData.ready;
   if (!g.children.length) g.userData.problems.push('The model is empty: build() added nothing.');
   return g;
 }
@@ -66,7 +67,7 @@ pylon.jobs.on('render', async (a) => {
   const size = a.size || 1200;
   const { st, g, S } = await staged(a, a.sheet ? 600 : size, a.sheet ? 600 : size);
   const c = a.sheet ? st.sheet(4, 3, size) : st.grab();
-  const out = { setting: S.name, parts: g.userData.parts.map((p) => `${p.name}: ${p.materials.join(', ')}`), problems: g.userData.problems };
+  const out = { setting: S.name, parts: g.userData.parts.map((p) => `${p.name}: ${p.materials.join(', ')}${p.textures.length ? ` (${p.textures.join(', ')})` : ''}`), problems: g.userData.problems };
   if (a.png) out.png = await toBlob(c, 'image/png'); else out.jpg = await toBlob(c, 'image/jpeg', 0.92);
   return out;
 });
@@ -80,7 +81,7 @@ pylon.jobs.on('check', async (a) => {
   const names = new Map();
   for (const p of g.userData.parts) names.set(p.name, (names.get(p.name) || 0) + 1);
   return {
-    parts: g.userData.parts.map((p) => ({ name: p.name, materials: p.materials })),
+    parts: g.userData.parts.map((p) => (p.textures.length ? { name: p.name, materials: p.materials, textures: p.textures } : { name: p.name, materials: p.materials })),
     size: { w: +s.x.toFixed(2), h: +s.y.toFixed(2), d: +s.z.toFixed(2), unit: 'stud (8 mm)' },
     triangles: Math.round(tris),
     glowing: g.userData.lights.length,

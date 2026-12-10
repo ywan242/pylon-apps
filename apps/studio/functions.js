@@ -98,6 +98,26 @@ plastic/clear, metal/polished, metal/brushed, metal/gold, metal/chrome, paint/gl
 ceramic/glaze, ceramic/matte, glass/clear, glass/frosted, wood/oak, wood/walnut, fabric/cloth,
 paper/matte, rubber, stone/concrete, light (glows). A part's color tints its material.
 
+TEXTURES
+When a surface needs real detail (wood grain, stone, woven fabric, worn leather) or a print (a
+label, a pattern, a logo of the person's own), give the part a picture on top of its material:
+  pyl image make "Seamless tileable walnut wood grain, flat top-down, even light, no shadows,
+    fills the frame" --size square --out <the object's folder>/textures/walnut.png
+  k.part('Coaster', { material: 'wood/walnut', texture: 'textures/walnut.png', tile: 6 })
+- By default it's laid on from three sides in model space, so it works on any shape with no
+  seams to unwrap; tile is the picture's size in studs (default 8). Grain follows the picture's
+  horizontal: make it run the way the real grain would.
+- A print that wraps a shape (a label around a mug or a can): make flat artwork, wide, filling
+  the frame, and add wrap: 'uv' (repeat: [u, v] to tile it); lathe shapes wrap around once.
+  A print on only part of a surface is a part of its own: a thin lathe band or a box just over it.
+- Say the exact color and tone in the picture's description ("dark chocolate brown walnut, not
+  reddish"): pictures drift warm. Fix a small drift with color, which tints the texture.
+- color tints the texture (leave it null to keep the picture's own colors); the material still
+  gives the shine (wood/walnut vs paint/gloss over the same picture).
+- Each picture takes tens of seconds and counts against the person's plan: make the few the
+  object needs, reuse one across parts, and only when a plain material can't do it.
+- check lists each part's textures and any missing file.
+
 SETTINGS (pyl studio settings)
 Built in: Studio white (even light on white), Warm glow (warm light, beams, glow), Dark studio
 (rim light on near black). To make one, save data/settings/<name>.json: copy

@@ -233,6 +233,7 @@ export class Stage {
     g.position.set(g.position.x - c.x, g.position.y - b2.min.y, g.position.z - c.z);
     g.updateMatrixWorld(true);
     const sp = g.userData.spill;
+    for (const t of g.userData.tris || []) t.u.uTile.value = t.tile * g.scale.x;
     if (sp) { sp.local.forEach(([p, w], i) => { const q = g.localToWorld(p.clone()); sp.u.uSpillP.value[i].set(q.x, q.y, q.z, w); }); sp.u.uSpillR.value = sp.radius * g.scale.x; }
     this.scene.add(g);
     // Each part's box, once: rings and pointing follow parts as the camera moves.

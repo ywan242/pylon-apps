@@ -1,1 +1,1 @@
-{ "v": 1, "blurb": "3D objects agents make and dress with the best materials", "cat": "Design", "notes": "First version: describe an object; an agent builds it, picks its materials and renders it. Point at a part to ask for a change.", "icon": "icon.svg" }
+{"v": 2, "blurb": "3D objects agents make and dress with the best materials", "cat": "Design", "notes": "Parts can wear pictures: wood grain, stone, fabric, a printed label or pattern, made by the agent with your image sign-in.", "icon": "icon.svg"}

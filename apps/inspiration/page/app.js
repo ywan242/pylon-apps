@@ -30,7 +30,7 @@ const KINDS = {
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 
 // ---- State: what's shown; everything else is read fresh from data/.
-const S = { view: 'home', search: null, kind: 'all', col: '', asks: [], mine: new Map(), sources: null, list: [], running: new Map(), spent: new Set() };
+const S = { view: 'home', search: null, kind: 'all', col: '', asks: [], mine: new Map(), sources: null, list: [], running: new Map(), spent: new Set(), why: new Map() };
 const seen = new Map(); // search id → ids of examples already shown, so only new ones fade in
 
 function show(view, o) {
@@ -115,7 +115,7 @@ async function run(id, ask) {
   try {
     let r;
     try { r = await pylon.call('research', { search: id }); }
-    catch (e) { console.warn('research:', e.message); kinds.delete(''); S.running.delete(id); return askAgent(id, ask); }
+    catch (e) { kinds.delete(''); S.running.delete(id); S.why.set(id, e.message); return; }
     kinds.delete('');
     for (const k of r.kinds) kinds.add(k.kind);
     later();
@@ -249,7 +249,7 @@ async function renderResults() {
   const empty = $('#r-empty');
   empty.replaceChildren();
   if (!items.length && !working) empty.append(h('div', { class: 'ui-empty' }, h('h2', { text: 'Nothing found' }),
-    h('button', { type: 'button', class: 'ui-button', text: 'Search again', onclick: () => run(s.id, s.ask) })));
+    S.why.get(s.id) ? h('p', { text: S.why.get(s.id) }) : h('button', { type: 'button', class: 'ui-button', text: 'Search again', onclick: () => run(s.id, s.ask) })));
   // Sources only the person opens (their terms forbid agents): links to their search, with the words.
   const words = encodeURIComponent(s.ask.split(/[.,;:\n]/)[0].split(/\s+/).slice(0, 6).join(' '));
   const yours = (S.sources || []).filter((x) => x.on && x.via === 'person' && x.search && x.kinds.some((k) => S.kind === 'all' ? s.kinds.includes(k) : k === S.kind));
@@ -316,8 +316,8 @@ async function renderSaved() {
 
 // ---- Sources: grouped by what they're for; a switch each
 const GROUPS = [
-  ['Pages and sections', ['pages', 'sections']], ['App screens', ['screens']], ['Motion and components', ['motion', 'components']],
-  ['Moodboards', ['moodboard']], ['Type and color', ['type', 'color']], ['Photos, icons and 3D', ['photos', 'icons', '3d']], ['Brand and systems', ['brand', 'systems']],
+  ['Pages and sections', ['pages', 'sections']], ['App screens', ['screens']], ['Motion', ['motion']],
+  ['Moodboards', ['moodboard']], ['Type', ['type']], ['Photos, icons and 3D', ['photos', 'icons', '3d']], ['Brand', ['brand']],
 ];
 async function renderSources() {
   const list = await sourcesList();

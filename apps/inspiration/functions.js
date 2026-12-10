@@ -12,6 +12,11 @@ const KINDS = {
   motion: 'Motion', moodboard: 'Moodboards', type: 'Type', color: 'Color', photos: 'Photos',
   icons: 'Icons and illustration', '3d': '3D', brand: 'Brand', systems: 'Design systems',
 };
+// The kinds a search looks for. Color, components and design systems are left out for now: no
+// source can be searched for them, so results were slow and thin. Examples of them already found
+// or saved still show.
+const SEARCHED = ['pages', 'sections', 'screens', 'motion', 'moodboard', 'type', 'photos', 'icons', '3d', 'brand'];
+const NOT_YET = { color: 'color palettes', components: 'components', systems: 'design systems' };
 
 // The starter list: researched December 2026 (docs/INSPIRATION.md in Pylon's repo). A search
 // address with {q} was tried or is the site's own; empty means agents browse the site's lists.
@@ -74,7 +79,11 @@ const STARTER = [
 const who = (ctx) => (ctx.by.agent ? `${ctx.by.name} · ${ctx.by.agent}` : ctx.by.name);
 const slug = (s, n) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, n || 40).replace(/-+$/, '');
 const rnd = () => Math.random().toString(36).slice(2, 6);
-const kindOk = (k) => { if (!KINDS[k]) throw new Error(`“${k}” isn’t a kind. Kinds: ${Object.keys(KINDS).join(', ')}.`); return k; };
+const kindOk = (k) => {
+  if (NOT_YET[k]) throw new Error(`Inspiration doesn’t look for ${NOT_YET[k]} yet. Kinds: ${SEARCHED.join(', ')}.`);
+  if (!KINDS[k]) throw new Error(`“${k}” isn’t a kind. Kinds: ${SEARCHED.join(', ')}.`);
+  return k;
+};
 const idOk = (id, what) => { if (!/^[a-z0-9-]{2,60}$/.test(String(id || ''))) throw new Error(`“${id}” isn’t a ${what} id.`); return id; };
 
 async function sourcesOf(ctx) {
@@ -138,12 +147,12 @@ They see what you add at once, as a wall of pictures, so add each good one as yo
 
 1. Plan. pyl inspiration search --id <search> shows the ask. Pick the kind of the thing being
    made, so every example is one of those:
-     pages (whole sites), sections (heroes, pricing…), screens (app UI), components, motion,
-     moodboard, type, color, photos (stock photo and video), icons (and illustration), 3d,
-     brand (logos, identity), systems (design systems).
+     pages (whole sites), sections (heroes, pricing…), screens (app UI), motion, moodboard,
+     type, photos (stock photo and video), icons (and illustration), 3d, brand (logos, identity).
+     Not color palettes, components or design systems yet.
    A landing page: pages. An app's onboarding: screens. A logo: brand. A loader animation:
    motion. Almost always one kind. Add a second only when the ask names it ("…and a font for
-   it", "a hero section"); never add ingredients (type, color, photos) it didn't ask for.
+   it", "a hero section"); never add ingredients (type, photos) it didn't ask for.
    What the ask says about mood or behavior ("calm", "scroll story") is what to look for in
    that kind, not another kind. Then:
      pyl inspiration plan --search <search> --kind <kind>
@@ -156,7 +165,7 @@ They see what you add at once, as a wall of pictures, so add each good one as yo
        its category: an app that keeps passwords and keys for AI agents → "password manager",
        then "authentication", then "AI agent", never "developer tool", "SaaS" or "app".
      brand: the subject and what it is. A bakery's logo: "bakery logo", then "bakery".
-     sections, components: the part. A SaaS pricing section: "pricing", then "pricing page".
+     sections: the part. A SaaS pricing section: "pricing", then "pricing page".
      screens: the subject and the part. A meditation app's onboarding: "meditation onboarding",
        then "meditation app".
      motion: the effect. A loading animation for a music app: "loading animation", then "loader".
@@ -164,7 +173,6 @@ They see what you add at once, as a wall of pictures, so add each good one as yo
        a hand-off, data flowing: "lock animation", "key animation"), then "hero animation".
      type: what it's for. A font for a luxury hotel: "hotel", then "luxury".
      icons: the subject. Weather app icons: "weather".
-     color: the mood or subject. A kids' toy brand: "kids", "playful".
    Never a style word alone ("craft", "clean", "modern"): galleries match those to anything,
    so "craft brewery" finds a notes app called Craft. One idea per gather.
    For sources with no search address (pyl inspiration sources --kind <kind> shows them) you
@@ -371,15 +379,16 @@ const pageUrl = (src, word, n) => (n > 1 && src.next ? src.next.replace('{n}', n
 exports.research = async ({ search }, ctx) => {
   const s = await searchOf(ctx, search);
   const p = await ctx.ai.ask(`Someone wants design examples for: “${s.ask}”
-Kinds: ${Object.keys(KINDS).join(', ')}. Pick the kind(s) of the thing being made: usually one; a second only if the ask names it
-("…and motion", "…and a font"). Never add ingredients it didn't ask for.
+Kinds: ${SEARCHED.join(', ')}. Pick the kind(s) of the thing being made: usually one; a second only if the ask names it
+("…and motion", "…and a font"). Never add ingredients it didn't ask for. If it asks only for something not among these
+kinds (a color palette, a UI component, a design system), give no kinds.
 For each kind, 4 search keywords for design galleries: 1-2 common words, as a gallery would tag its entries, most promising first.
 For a product, what it does in everyday words (an app that keeps passwords: "password manager", "authentication"), never its
 category ("SaaS", "developer tool") or coined phrases. For motion, the effect ("lock animation", "hero animation"). For brand,
 the subject and "logo" ("bakery logo"). For screens, the subject and the part ("fitness onboarding").
 JSON: {"kinds":[{"kind":"pages","words":["…","…","…","…"]}]}`, { system: 'You plan a design-inspiration search.', json: true });
-  const kinds = (p.kinds || []).filter((k) => KINDS[k.kind]).slice(0, 3);
-  if (!kinds.length) throw new Error('Couldn’t tell what kind of example this needs.');
+  const kinds = (p.kinds || []).filter((k) => SEARCHED.includes(k.kind)).slice(0, 3);
+  if (!kinds.length) throw new Error('Inspiration doesn’t look for color palettes, components or design systems yet.');
   s.kinds = [...new Set([...s.kinds, ...kinds.map((k) => k.kind)])];
   await ctx.data.write(`searches/${s.id}/search.json`, s);
   const all = await sourcesOf(ctx);

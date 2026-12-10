@@ -42,7 +42,7 @@ const STARTER = [
   S('pinterest', 'Pinterest', 'https://www.pinterest.com', ['moodboard'], 'https://www.pinterest.com/search/pins/?q={q}', { via: 'person', notes: 'Its terms forbid automated visits: the person opens it.' }),
   S('dribbble', 'Dribbble', 'https://dribbble.com', ['moodboard', 'motion'], 'https://dribbble.com/search/{q}', { via: 'person', notes: 'Its terms forbid scraping: the person opens it.' }),
   S('behance', 'Behance', 'https://www.behance.net', ['moodboard', 'brand'], 'https://www.behance.net/search/projects?search={q}', { via: 'person', notes: 'Turns AI agents away: the person opens it.' }),
-  S('arena', 'Are.na', 'https://www.are.na', ['moodboard', 'brand', 'screens', 'sections', 'motion'], 'https://www.are.na/search/{q}', { notes: 'People’s saved boards: logos, app screens, sections, animations (GIFs), moods. Names are often file names: judge by the picture.' }),
+  S('arena', 'Are.na', 'https://www.are.na', ['moodboard', 'brand', 'screens', 'sections', 'motion'], 'https://www.are.na/search/{q}', { limit: 10, notes: 'People’s saved boards: logos, app screens, sections, animations (GIFs), moods. Names are often file names: judge by the picture.' }),
   S('savee', 'Savee', 'https://savee.com', ['moodboard'], '', { via: 'signed-in', on: false }),
   S('cosmos', 'Cosmos', 'https://www.cosmos.so', ['moodboard'], '', { via: 'signed-in', on: false }),
   S('typewolf', 'Typewolf', 'https://www.typewolf.com', ['type'], '', { notes: 'Font pairings and fonts in use on real sites.' }),
@@ -152,12 +152,16 @@ They see what you add at once, as a wall of pictures, so add each good one as yo
      pyl inspiration gather --search <search> --kind <kind> --words "<word>"
    Words are one or two words, as a gallery would tag what you want. By kind:
      pages, moodboard, photos, 3d: the subject. A craft brewery's site: "brewery". An
-       architect's portfolio: "architect".
+       architect's portfolio: "architect". For a product, the subject is what it does, not
+       its category: an app that keeps passwords and keys for AI agents → "password manager",
+       then "authentication", then "AI agent", never "developer tool", "SaaS" or "app".
      brand: the subject and what it is. A bakery's logo: "bakery logo", then "bakery".
      sections, components: the part. A SaaS pricing section: "pricing", then "pricing page".
      screens: the subject and the part. A meditation app's onboarding: "meditation onboarding",
        then "meditation app".
      motion: the effect. A loading animation for a music app: "loading animation", then "loader".
+       Motion for a product's site: an effect that shows what it does (a lock or key turning,
+       a hand-off, data flowing: "lock animation", "key animation"), then "hero animation".
      type: what it's for. A font for a luxury hotel: "hotel", then "luxury".
      icons: the subject. Weather app icons: "weather".
      color: the mood or subject. A kids' toy brand: "kids", "playful".
@@ -175,7 +179,7 @@ They see what you add at once, as a wall of pictures, so add each good one as yo
    A name that doesn't say (a bare brand like "DOCK9", a file name like "1586771-800w.jpg"):
    look at its picture (Read it), and drop it unless the picture shows the subject. When in doubt, drop: a few right ones beat many mixed.
    Drop them all in one command: pyl inspiration drop --search <search> --item <id> --item <id> …
-4. Fewer than 8 left? Don't stop: gather again with the next word from step 2's list (a close
+4. drop tells you how many of each kind are left. Fewer than 8 left in a kind? Don't stop: gather again with the next word from step 2's list (a close
    kin of the subject: "beer" after "brewery", "bread" after "bakery"), prune again, up to 3
    gathers in all. Still fewer than 8, or a kind gather can't reach (no pictures came back):
    open a few results yourself:
@@ -186,7 +190,9 @@ They see what you add at once, as a wall of pictures, so add each good one as yo
    d. pyl inspiration add --search <search> --kind <kind> --title "<its name>" --url <its page>
         --source <source id> --why "<one short line on why it fits>" --fit <1-10>
         --image @<file> [--moves] [--use free --license "<license>"]
-5. Done: pyl inspiration look --search <search> --kind <kind> --done
+5. Done, only once each kind has 8 or you've gathered 3 times for it:
+     pyl inspiration look --search <search> --kind <kind> --done
+   Not in the same command as a drop: read what drop says first.
 Be quick: the person is watching. Stop after about 5 minutes in all.
 
 If you were asked for more like one example, or for one kind only, skip the plan and gather for
@@ -234,8 +240,9 @@ exports.new = async ({ ask }, ctx) => {
 
 exports.plan = async ({ search, kind }, ctx) => {
   const s = await searchOf(ctx, search);
-  s.kinds = [...new Set(kind.map(kindOk))];
-  if (!s.kinds.length) throw new Error('Give at least one --kind.');
+  const add = kind.map(kindOk);
+  if (!add.length) throw new Error('Give at least one --kind.');
+  s.kinds = [...new Set([...s.kinds, ...add])]; // planning one kind at a time adds to the others
   await ctx.data.write(`searches/${s.id}/search.json`, s);
   ctx.emit('search.planned', { search: s.id, kinds: s.kinds });
   return `It looks for ${s.kinds.join(', ')}. Now look for each: pyl inspiration sources --kind <kind>.`;
@@ -244,6 +251,21 @@ exports.plan = async ({ search, kind }, ctx) => {
 // The fast first pass: search every source that's on for a kind at once (and any list pages
 // given), and add each result's own picture as it comes in. Seconds, not minutes: the agent
 // then only removes the weak ones and looks further where there are too few.
+// A gallery's title, as a person would name it: no gallery suffix, no file name.
+function cleanTitle(t) {
+  let x = String(t || '').replace(/\s+/g, ' ').trim();
+  x = x.replace(/\s*[-–|]\s*(landing|template|ecommerce|portfolio|website|web)?\s*design inspiration$/i, '')
+    .replace(/\s+(3D Model|SVG File|SVG Vector)$/i, '').replace(/^Free\s+/, '').replace(/\s*\(\d+\s*[×x]\s*\d+\)\s*$/, '');
+  if (/\.(gif|jpe?g|png|webp|mp4|mov|svg)(\b|$)/i.test(x) || (/[_]/.test(x) && !/\s/.test(x))) {
+    x = x.replace(/\.(gif|jpe?g|png|webp|mp4|mov|svg)\b.*$/i, '').replace(/[-_]?(ezgif\.com|video-to-gif-converter|original|\d{3,4}x(\d{3,4})?|\d+w)\b/gi, ' ')
+      .replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (x === x.toUpperCase()) x = x.toLowerCase(); // a file name in capitals
+    x = x.charAt(0).toUpperCase() + x.slice(1);
+  }
+  return x.slice(0, 120) || String(t || '').slice(0, 120);
+}
+// One of each: "Granola" and "Granola — The AI Notepad for meetings" are the same site.
+const nameKey = (t) => 'name:' + cleanTitle(t).toLowerCase().split(/\s+[—–|:]\s+|\s+-\s+/)[0].replace(/[^a-z0-9]+/g, ' ').trim();
 const claimed = new Map(); // search id → addresses being added, so gathers side by side don't add one twice
 exports.gather = async ({ search, kind, words, page }, ctx) => {
   const s = await searchOf(ctx, search);
@@ -260,7 +282,7 @@ exports.gather = async ({ search, kind, words, page }, ctx) => {
   for (const u of pages) { const x = all.find((y) => host(y.url) === host(u)); visits.push({ src: x || { id: host(u), name: host(u), url: u, limit: 6 }, url: u }); }
   if (!claimed.has(s.id)) claimed.set(s.id, new Set());
   const have = claimed.get(s.id);
-  const name = (t) => 'name:' + String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); // the same name twice is one example
+  const name = nameKey;
   for (const x of await itemsOf(ctx, `searches/${s.id}`)) { have.add(x.url.replace(/\/+$/, '')); have.add(name(x.title)); }
   let added = 0, looked = 0;
   const t0 = Date.now();
@@ -291,8 +313,9 @@ exports.gather = async ({ search, kind, words, page }, ctx) => {
       if (!r || r.status >= 400 || !r.bytes || !r.bytes.length) return;
       const pic = picture(r.bytes);
       if (!pic) return;
-      const id = `${slug(c.title, 24) || 'item'}-${rnd()}`;
-      const it = { id, kind, title: c.title.slice(0, 120), url: c.href, source: v.src.id, why: `In ${v.src.name}’s results${words ? ` for “${words}”` : ''}.`, fit: 5, at: Date.now(), by: who(ctx), image: `${id}.${pic.ext}` };
+      const title = cleanTitle(c.title);
+      const id = `${slug(title, 24) || 'item'}-${rnd()}`;
+      const it = { id, kind, title, url: c.href, source: v.src.id, why: `In ${v.src.name}’s results${words ? ` for “${words}”` : ''}.`, fit: 5, at: Date.now(), by: who(ctx), image: `${id}.${pic.ext}` };
       if (pic.w && pic.h) { it.w = pic.w; it.h = pic.h; }
       await ctx.data.write(`searches/${s.id}/images/${it.image}`, r.bytes);
       await ctx.data.write(`searches/${s.id}/items/${id}.json`, it);
@@ -358,7 +381,13 @@ exports.drop = async ({ search, item }, ctx) => {
     await ctx.data.remove(`searches/${search}/items/${id}.json`);
     gone.push(id);
   }
-  return `Dropped ${gone.length}.` + (missing.length ? ` Not in that search: ${missing.join(', ')}.` : '');
+  const s = await searchOf(ctx, search);
+  const left = await itemsOf(ctx, `searches/${search}`);
+  const count = (k) => left.filter((x) => x.kind === k).length;
+  const few = s.kinds.filter((k) => count(k) < 8);
+  return `Dropped ${gone.length}.` + (missing.length ? ` Not in that search: ${missing.join(', ')}.` : '') +
+    `\nLeft: ${s.kinds.map((k) => `${count(k)} ${k}`).join(', ') || left.length}.` +
+    (few.length ? `\nFewer than 8 in ${few.join(', ')}: gather again for ${few.length > 1 ? 'each' : 'it'} with the next word (up to 3 gathers a kind), then prune.` : '\nEnough: mark each kind done.');
 };
 
 exports.forget = async ({ search }, ctx) => {

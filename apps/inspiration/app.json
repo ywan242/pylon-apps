@@ -1,7 +1,7 @@
 {
   "name": "Inspiration",
   "cmd": "inspiration",
-  "about": "Design examples for what you're making",
+  "about": "Design examples for what you're making (sites, app screens, motion, type, logos, photos). Worth a look before designing something: pyl inspiration guide",
   "uses": {},
   "functions": {
     "guide": {

@@ -124,6 +124,12 @@
     "settings/*.json": {
       "about": "A saved Setting: everything around the model (light, background, ground, glow, camera, finish). Same shape as pyl studio settings --name \"Studio white\".",
       "schema": "schemas/setting.json"
+    },
+    "settings/*.jpg": {
+      "about": "A picture a saved Setting lays on its ground (ground.texture: \"settings/<file>.jpg\")."
+    },
+    "settings/*.png": {
+      "about": "A picture a saved Setting lays on its ground (ground.texture: \"settings/<file>.png\")."
     }
   },
   "needs": []

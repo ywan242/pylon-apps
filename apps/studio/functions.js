@@ -119,9 +119,12 @@ label, a pattern, a logo of the person's own), give the part a picture on top of
 - check lists each part's textures and any missing file.
 
 SETTINGS (pyl studio settings)
-Built in: Studio white (even light on white), Warm glow (warm light, beams, glow), Dark studio
-(rim light on near black). To make one, save data/settings/<name>.json: copy
-pyl studio settings --name "Studio white" and change it; give it a name and a one-line about.
+Built in: Studio white (soft light on a white sweep), Warm glow (late sun on a wooden table,
+bokeh behind), Dark studio (rim lights on black, a glossy floor). To make one, save
+data/settings/<name>.json: copy pyl studio settings --name "Studio white" and change it; give it a
+name and a one-line about. light.rimLight outlines edges from behind; ground.color adds a table or
+floor (ground.texture: a picture in data/settings/, e.g. "settings/slate.jpg"; ground.size: how far
+it reaches); background.at moves the bright spot; bokeh and bokehAt put soft lights behind.
 
 WHAT THE PROTOTYPE TAUGHT
 - Less gloss reads as more color: strong clear coats reflect the studio and turn colors pastel.

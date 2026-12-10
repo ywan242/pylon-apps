@@ -43,15 +43,16 @@ export class Stage {
 
     /* Backdrop: a gradient in screen space, so it never shows an edge */
     this.bgU = { uRes: { value: new THREE.Vector2() }, uCenter: { value: new THREE.Color() }, uEdge: { value: new THREE.Color() },
-      uBeam: { value: new THREE.Color() }, uBeams: { value: 0 }, uBokeh: { value: new THREE.Color() }, uBokehAmt: { value: 0 } };
+      uBeam: { value: new THREE.Color() }, uBeams: { value: 0 }, uBokeh: { value: new THREE.Color() }, uBokehAmt: { value: 0 },
+      uAt: { value: new THREE.Vector2(0.5, 0.45) }, uBokehY: { value: 0.2 } };
     const backdrop = new THREE.Mesh(new THREE.SphereGeometry(80, 32, 16), new THREE.ShaderMaterial({
       uniforms: this.bgU, side: THREE.BackSide, depthWrite: false, vertexShader: FULL,
       fragmentShader: `
-        uniform vec2 uRes; uniform vec3 uCenter, uEdge, uBeam, uBokeh; uniform float uBeams, uBokehAmt;
+        uniform vec2 uRes, uAt; uniform vec3 uCenter, uEdge, uBeam, uBokeh; uniform float uBeams, uBokehAmt, uBokehY;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         void main() {
           vec2 uv = gl_FragCoord.xy / uRes; float asp = uRes.x / uRes.y;
-          vec2 q = (uv - vec2(0.5, 0.45)) * vec2(asp, 1.0);
+          vec2 q = (uv - uAt) * vec2(asp, 1.0);
           vec3 col = mix(uCenter, uEdge, smoothstep(0.05, 1.05, length(q * vec2(0.75, 1.0))));
           if (uBeams > 0.0) {
             vec2 p = vec2(uv.x * asp, uv.y) - vec2(0.92 * asp, 1.2);
@@ -60,11 +61,12 @@ export class Stage {
             col += uBeam * uBeams * (0.35 + 0.65 * rays) * exp(-r * 1.15);
           }
           if (uBokehAmt > 0.0) {
-            vec2 g = vec2(uv.x * asp, uv.y) * 7.0, id = floor(g), f = fract(g) - 0.5;
+            // Out-of-focus lights: soft round discs in a band at uBokehY.
+            vec2 g = vec2(uv.x * asp, uv.y) * 6.0, id = floor(g), f = fract(g) - 0.5;
             vec2 off = (vec2(hash(id + 3.1), hash(id + 7.7)) - 0.5) * 0.5;
-            float rad = 0.1 + 0.18 * hash(id + 1.7);
-            float disc = smoothstep(rad, rad - 0.05, length((f - off) * vec2(1.0, 2.2))) * step(0.62, hash(id));
-            float band = smoothstep(0.36, 0.12, uv.y) * smoothstep(0.0, 0.1, uv.y);
+            float rad = 0.12 + 0.2 * hash(id + 1.7);
+            float disc = smoothstep(rad, rad * 0.55, length(f - off)) * step(0.55, hash(id));
+            float band = smoothstep(0.22, 0.0, abs(uv.y - uBokehY));
             col += uBokeh * uBokehAmt * disc * band * (0.4 + 0.6 * hash(id + 9.0));
           }
           gl_FragColor = vec4(col, 1.0);
@@ -77,6 +79,21 @@ export class Stage {
     this.shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.2, depthWrite: false }));
     this.shadowFloor.receiveShadow = true; this.shadowFloor.layers.set(STAGE);
     scene.add(this.shadowFloor);
+
+    /* Surface: a table or floor under the object (when the Setting has one), fading into the
+       background at its edge, catching shadows and reflections like the rest */
+    this.groundU = { uFade: { value: 1.6 } };
+    const gm = new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.6, transparent: true, depthWrite: false });
+    gm.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.groundU);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = position.xz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGP; uniform float uFade;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= smoothstep(uFade, uFade * 0.35, length(vGP));');
+    };
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), gm);
+    this.ground.layers.set(STAGE); this.ground.renderOrder = -5; this.ground.position.y = -0.0005; this.ground.visible = false;
+    scene.add(this.ground);
+    this.fileUrl = o.file || ((p) => p);
+    this.ready = Promise.resolve();
 
     /* Contact shadow: the object's depth seen from below, blurred */
     const CS = this.CS = { size: 3, height: 0.6, blur: 2.6, darkness: 1.4 };
@@ -127,6 +144,8 @@ export class Stage {
     key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 14; key.shadow.blurSamples = 20; key.shadow.bias = -0.0005;
     Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 1.6, bottom: -1.6, near: 0.5, far: 20 });
     scene.add(key, key.target);
+    // Rim lights: from behind on each side, outlining the object's edges (matte ones too).
+    this.rims = [[-3, 2.2, -4], [3, 2.6, -4]].map((p) => { const l = new THREE.DirectionalLight(0xffffff, 0); l.position.set(...p); scene.add(l, l.target); return l; });
 
     /* Effects */
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
@@ -136,6 +155,9 @@ export class Stage {
     const gtao = this.gtao = new GTAOPass(scene, camera, this.w, this.h);
     gtao.updateGtaoMaterial({ radius: 0.25, distanceExponent: 2, thickness: 1, scale: 1.4 });
     gtao.blendIntensity = 1;
+    // Occlusion only between the object's own parts: the stage's planes end in a hard depth step
+    // that would draw a line across the background.
+    { const run = gtao.render.bind(gtao); gtao.render = (...a) => { camera.layers.disable(STAGE); run(...a); camera.layers.enable(STAGE); }; }
     composer.addPass(gtao);
     const bc = this.bloomComposer = new EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
     bc.renderToScreen = false; bc.setPixelRatio(this.pr); bc.setSize(this.w, this.h);
@@ -199,9 +221,28 @@ export class Stage {
     this.scene.environmentIntensity = L.strength ?? 0.6;
     const sun = L.sun || {};
     this.key.intensity = sun.strength ?? 3; this.key.position.set(...(sun.from || [-2.5, 6, 3])); this.key.color.set(sun.color || '#ffffff');
+    for (const l of this.rims) { l.intensity = L.rimLight ?? 0; l.color.set(L.rimColor || '#ffffff'); }
     this.shadowFloor.material.opacity = G.shadow ?? 0.2;
     this.csPlane.material.opacity = G.contact ?? 0.75;
+    const blur = G.contactBlur ?? 2.6; if (blur !== this.CS.blur) { this.CS.blur = blur; if (this.model) this.contactShadow(); }
+    this.ground.visible = !!G.color;
+    if (G.color) {
+      const m = this.ground.material;
+      m.color.set(G.color); m.roughness = G.roughness ?? 0.6;
+      this.groundU.uFade.value = G.size ?? 1.6;
+      const want = G.texture ? this.fileUrl(G.texture) : '';
+      if (want !== this.groundTex) {
+        this.groundTex = want;
+        if (m.map) { m.map.dispose(); m.map = null; m.needsUpdate = true; }
+        if (want) this.ready = new THREE.TextureLoader().loadAsync(want).then((t) => {
+          if (this.groundTex !== want) return;
+          t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = 8;
+          m.map = t; m.needsUpdate = true;
+        }, () => {});
+      }
+    }
     this.bgU.uCenter.value.set(B.center || '#f1f0f2'); this.bgU.uEdge.value.set(B.edge || '#d2d0d5');
+    this.bgU.uAt.value.set(...(B.at || [0.5, 0.45])); this.bgU.uBokehY.value = B.bokehAt ?? 0.2;
     this.bgU.uBeams.value = B.beams || 0; if (B.beamColor) this.bgU.uBeam.value.set(B.beamColor);
     this.bgU.uBokehAmt.value = B.bokeh || 0; if (B.bokehColor) this.bgU.uBokeh.value.set(B.bokehColor);
     this.renderer.toneMappingExposure = F.exposure ?? 1;

@@ -45,11 +45,14 @@ const settingNamed = (name, saved) => {
   return all.find((s) => s.name.toLowerCase() === String(name || '').toLowerCase()) || all.find((s) => s.name === DEFAULT_SETTING);
 };
 
+// Files a Setting names: a saved Setting's are in data/settings/, a built-in's in the page.
+const stageFile = (p) => (String(p).startsWith('settings/') ? pylon.data(p) : p);
+
 /* ---------- Jobs (ctx.page.run in its functions) ---------- */
 let J = null;
 function jobStage(w, h) {
   if (J && (J.w !== w || J.h !== h)) { J.dispose(); J = null; }
-  if (!J) J = new Stage(document.createElement('canvas'), { width: w, height: h, pixelRatio: 1 });
+  if (!J) J = new Stage(document.createElement('canvas'), { width: w, height: h, pixelRatio: 1, file: stageFile });
   return J;
 }
 async function staged(a, w, h) {
@@ -59,6 +62,7 @@ async function staged(a, w, h) {
   const S = settingNamed(a.setting, a.saved);
   st.off = new Set(a.without || []);
   st.setSetting(S); st.setModel(g);
+  await st.ready;
   const v = a.view || [0.3, 0.17, 1];
   st.view(v[0], v[1], v[2]);
   return { st, g, S };
@@ -197,7 +201,7 @@ function startLive() {
   const old = $('cv'), cv = old.cloneNode(false), v = $('view');
   old.replaceWith(cv);
   hookCanvas(cv);
-  S.stage = new Stage(cv, { live: true, width: v.clientWidth || 800, height: v.clientHeight || 600, pixelRatio: Math.min(devicePixelRatio || 1, 2) });
+  S.stage = new Stage(cv, { file: stageFile, live: true, width: v.clientWidth || 800, height: v.clientHeight || 600, pixelRatio: Math.min(devicePixelRatio || 1, 2) });
   S.stage.controls.addEventListener('change', () => { S.dirty = 2; });
   S.ro = new ResizeObserver(() => { if (!S.stage) return; S.stage.setSize(v.clientWidth, v.clientHeight); S.dirty = 2; });
   S.ro.observe(v);
@@ -225,7 +229,7 @@ async function loadModel(first) {
   try { g = await buildModel(S.id); } catch (e) { S.err = e.message; }
   S.loading = false;
   if (!S.stage || st !== S.stage) return;
-  st.setSetting(settingNamed(S.obj.setting, S.saved));
+  st.setSetting(settingNamed(S.obj.setting, S.saved)); st.ready.then(() => { S.dirty = 2; });
   if (g || !st.model) st.setModel(g);
   const v = keep || S.obj.view || { az: 0.3, el: 0.17, dist: 1 };
   if (st.model) st.view(v.az, v.el ?? 0.17, v.dist ?? 1);
@@ -390,7 +394,7 @@ $('setting').onclick = async (e) => {
     detail: s.name === cur ? '✓' : '',
     run: async () => {
       S.obj.setting = s.name;
-      if (S.stage) { S.stage.setSetting(s); S.dirty = 2; }
+      if (S.stage) { S.stage.setSetting(s); S.dirty = 2; S.stage.ready.then(() => { S.dirty = 2; }); }
       drawObject();
       try { await pylon.call('setting', { object: S.id, use: s.name }); } catch (er) { pylon.toast(er.message); }
     },

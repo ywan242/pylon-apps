@@ -73,10 +73,10 @@
       "does": "change"
     },
     "drop": {
-      "about": "remove an example from a search",
+      "about": "remove examples from a search (repeat --item for several)",
       "args": {
         "search": "text",
-        "item": "text"
+        "item": "list"
       },
       "does": "change"
     },

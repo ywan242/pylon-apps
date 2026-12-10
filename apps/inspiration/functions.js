@@ -38,15 +38,15 @@ const STARTER = [
   S('codrops', 'Codrops', 'https://tympanus.net/codrops/', ['motion'], 'https://tympanus.net/codrops/?s={q}', { notes: 'Tutorials and demos of web motion.' }),
   S('codepen', 'CodePen', 'https://codepen.io', ['motion', 'components'], 'https://codepen.io/search/pens?q={q}'),
   S('motion-examples', 'Motion examples', 'https://motion.dev/examples', ['motion']),
-  S('lottiefiles', 'LottieFiles', 'https://lottiefiles.com', ['motion'], 'https://lottiefiles.com/search?q={q}', { use: 'mixed', license: 'Lottie Simple License, per file' }),
+  S('lottiefiles', 'LottieFiles', 'https://lottiefiles.com', ['motion'], '', { use: 'mixed', license: 'Lottie Simple License, per file' }),
   S('pinterest', 'Pinterest', 'https://www.pinterest.com', ['moodboard'], 'https://www.pinterest.com/search/pins/?q={q}', { via: 'person', notes: 'Its terms forbid automated visits: the person opens it.' }),
   S('dribbble', 'Dribbble', 'https://dribbble.com', ['moodboard', 'motion'], 'https://dribbble.com/search/{q}', { via: 'person', notes: 'Its terms forbid scraping: the person opens it.' }),
   S('behance', 'Behance', 'https://www.behance.net', ['moodboard', 'brand'], 'https://www.behance.net/search/projects?search={q}', { via: 'person', notes: 'Turns AI agents away: the person opens it.' }),
-  S('arena', 'Are.na', 'https://www.are.na', ['moodboard'], 'https://www.are.na/search/{q}'),
+  S('arena', 'Are.na', 'https://www.are.na', ['moodboard', 'brand', 'screens', 'sections', 'motion'], 'https://www.are.na/search/{q}', { notes: 'People’s saved boards: logos, app screens, sections, animations (GIFs), moods. Names are often file names: judge by the picture.' }),
   S('savee', 'Savee', 'https://savee.com', ['moodboard'], '', { via: 'signed-in', on: false }),
   S('cosmos', 'Cosmos', 'https://www.cosmos.so', ['moodboard'], '', { via: 'signed-in', on: false }),
   S('typewolf', 'Typewolf', 'https://www.typewolf.com', ['type'], '', { notes: 'Font pairings and fonts in use on real sites.' }),
-  S('fontsinuse', 'Fonts In Use', 'https://fontsinuse.com', ['type']),
+  S('fontsinuse', 'Fonts In Use', 'https://fontsinuse.com', ['type'], 'https://fontsinuse.com/search?terms={q}', { notes: 'Typefaces in real use: search what it’s for (hotel, menu, wine).' }),
   S('google-fonts', 'Google Fonts', 'https://fonts.google.com', ['type'], 'https://fonts.google.com/?query={q}', { use: 'free', license: 'mostly SIL Open Font License' }),
   S('fontshare', 'Fontshare', 'https://www.fontshare.com', ['type'], '', { use: 'free', license: 'ITF Free Font License' }),
   S('coolors', 'Coolors', 'https://coolors.co/palettes/trending', ['color'], '', { use: 'free' }),
@@ -56,11 +56,12 @@ const STARTER = [
   S('pexels', 'Pexels', 'https://www.pexels.com', ['photos'], 'https://www.pexels.com/search/{q}/', { use: 'free', license: 'Pexels License' }),
   S('coverr', 'Coverr', 'https://coverr.co', ['photos'], '', { use: 'free', license: 'Coverr License', notes: 'Stock video.' }),
   S('mixkit', 'Mixkit', 'https://mixkit.co', ['photos'], '', { use: 'free', license: 'Mixkit License', notes: 'Stock video.' }),
+  S('svgrepo', 'SVG Repo', 'https://www.svgrepo.com', ['icons'], 'https://www.svgrepo.com/vectors/{q}/', { use: 'mixed', license: 'per icon, mostly free', limit: 10, notes: 'Icons from many sets, each with its picture.' }),
   S('lucide', 'Lucide', 'https://lucide.dev', ['icons'], 'https://lucide.dev/icons/?search={q}', { use: 'free', license: 'ISC' }),
   S('phosphor', 'Phosphor', 'https://phosphoricons.com', ['icons'], 'https://phosphoricons.com/?q={q}', { use: 'free', license: 'MIT' }),
   S('heroicons', 'Heroicons', 'https://heroicons.com', ['icons'], '', { use: 'free', license: 'MIT' }),
   S('undraw', 'unDraw', 'https://undraw.co', ['icons'], '', { use: 'free', license: 'unDraw License' }),
-  S('poly-haven', 'Poly Haven', 'https://polyhaven.com', ['3d'], 'https://polyhaven.com/textures?s={q}', { use: 'free', license: 'CC0' }),
+  S('poly-haven', 'Poly Haven', 'https://polyhaven.com', ['3d'], '', { use: 'free', license: 'CC0' }),
   S('sketchfab', 'Sketchfab', 'https://sketchfab.com', ['3d'], 'https://sketchfab.com/search?q={q}&type=models', { use: 'mixed', license: 'per model' }),
   S('spline', 'Spline community', 'https://community.spline.design', ['3d'], '', { use: 'mixed' }),
   S('brand-new', 'Brand New', 'https://www.underconsideration.com/brandnew/', ['brand']),
@@ -102,6 +103,12 @@ async function itemsOf(ctx, dir) {
 function picture(b) {
   const u16 = (i) => (b[i] << 8) | b[i + 1], le16 = (i) => b[i] | (b[i + 1] << 8);
   const u32 = (i) => ((b[i] << 24) >>> 0) + ((b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]);
+  // An SVG (icons): its size from the viewBox, or width/height.
+  const head = String.fromCharCode(...b.subarray(0, 2048));
+  if (/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(head)) {
+    const v = /viewBox=["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(head);
+    return { ext: 'svg', w: v ? Math.round(+v[1]) : 0, h: v ? Math.round(+v[2]) : 0 };
+  }
   if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return { ext: 'png', w: u32(16), h: u32(20) };
   if (b.length > 10 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return { ext: 'gif', w: le16(6), h: le16(8) };
   if (b.length > 30 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) {
@@ -142,16 +149,36 @@ They see what you add at once, as a wall of pictures, so add each good one as yo
      pyl inspiration plan --search <search> --kind <kind>
 2. Gather: the fast first pass. One command searches every source that's on for the kind, all at
    once, and adds each result with its picture; the person sees them within seconds:
-     pyl inspiration gather --search <search> --kind <kind> --words "<2 or 3 words>"
-   Words are the subject, as a gallery would tag it: "coffee", "fruit drink", "fintech app". Not
-   the mood or the whole ask. For sources with no search address (pyl inspiration sources --kind
-   <kind> shows them) you may add their list pages that fit: --page <url> (repeat it).
+     pyl inspiration gather --search <search> --kind <kind> --words "<word>"
+   Words are one or two words, as a gallery would tag what you want. By kind:
+     pages, moodboard, photos, 3d: the subject. A craft brewery's site: "brewery". An
+       architect's portfolio: "architect".
+     brand: the subject and what it is. A bakery's logo: "bakery logo", then "bakery".
+     sections, components: the part. A SaaS pricing section: "pricing", then "pricing page".
+     screens: the subject and the part. A meditation app's onboarding: "meditation onboarding",
+       then "meditation app".
+     motion: the effect. A loading animation for a music app: "loading animation", then "loader".
+     type: what it's for. A font for a luxury hotel: "hotel", then "luxury".
+     icons: the subject. Weather app icons: "weather".
+     color: the mood or subject. A kids' toy brand: "kids", "playful".
+   Never a style word alone ("craft", "clean", "modern"): galleries match those to anything,
+   so "craft brewery" finds a notes app called Craft. One idea per gather.
+   For sources with no search address (pyl inspiration sources --kind <kind> shows them) you
+   may add their list pages that fit: --page <url> (repeat it).
    Don't run helpers side by side and don't open sources one by one before this.
-3. Prune. pyl inspiration search --id <search> --kind <kind> lists what's there. Drop what
-   clearly doesn't fit the ask (wrong subject, wrong kind, plain bad): pyl inspiration drop
-   --search <search> --item <id>. Judge by title, source and picture; look at a picture only
-   when its title doesn't tell you.
-4. Only if fewer than 8 fit: gather again with other words, or open a few results yourself:
+3. Prune, every time, right after each gather: gather lists what it added. Galleries' searches
+   are loose, so expect a third or more to be off. Go down that list and drop every one that
+   isn't clearly both the subject and the kind: for a yoga studio's logo, keep logos and
+   identities for yoga or wellness, drop yoga photos, campaigns and ads; for icons, drop a
+   company's logo. For a brewery: keep "Hopewell Brewing", "BERO
+   non-alcoholic beer"; drop "Craft" (a notes app), "SYLVAIN Redesign", an agency or a portfolio.
+   A name that doesn't say (a bare brand like "DOCK9", a file name like "1586771-800w.jpg"):
+   look at its picture (Read it), and drop it unless the picture shows the subject. When in doubt, drop: a few right ones beat many mixed.
+   Drop them all in one command: pyl inspiration drop --search <search> --item <id> --item <id> …
+4. Fewer than 8 left? Don't stop: gather again with the next word from step 2's list (a close
+   kin of the subject: "beer" after "brewery", "bread" after "bakery"), prune again, up to 3
+   gathers in all. Still fewer than 8, or a kind gather can't reach (no pictures came back):
+   open a few results yourself:
    a. Before each source you open: pyl inspiration look --search <search> --kind <kind> --source <id>
    b. pyl browse "<address>" links or text; open what looks right; judge it against the ask.
    c. Its picture: the source's own image of the work (pyl browse <image address> download
@@ -233,8 +260,10 @@ exports.gather = async ({ search, kind, words, page }, ctx) => {
   for (const u of pages) { const x = all.find((y) => host(y.url) === host(u)); visits.push({ src: x || { id: host(u), name: host(u), url: u, limit: 6 }, url: u }); }
   if (!claimed.has(s.id)) claimed.set(s.id, new Set());
   const have = claimed.get(s.id);
-  for (const x of await itemsOf(ctx, `searches/${s.id}`)) have.add(x.url.replace(/\/+$/, ''));
+  const name = (t) => 'name:' + String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); // the same name twice is one example
+  for (const x of await itemsOf(ctx, `searches/${s.id}`)) { have.add(x.url.replace(/\/+$/, '')); have.add(name(x.title)); }
   let added = 0, looked = 0;
+  const t0 = Date.now();
   const progress = async (src) => {
     const p = await ctx.data.read(`searches/${s.id}/progress.json`, {});
     p[kind] = { at: Date.now(), source: src, done: false };
@@ -255,7 +284,7 @@ exports.gather = async ({ search, kind, words, page }, ctx) => {
       return c.title && !/^(lapa ninja|land-?book|awwwards|one page love|siteinspire|webflow|framer)\b/i.test(c.title) && !/try ai|templates?$|sponsored/i.test(c.title);
     });
     const seen = new Set();
-    const pick = cards.filter((c) => { const k = c.href.replace(/\/+$/, ''); if (seen.has(k) || have.has(k)) return false; seen.add(k); have.add(k); return true; }).slice(0, v.src.limit || 6);
+    const pick = cards.filter((c) => { const k = c.href.replace(/\/+$/, ''), n = name(c.title); if (seen.has(k) || have.has(k) || have.has(n)) return false; seen.add(k); have.add(k); have.add(n); return true; }).slice(0, v.src.limit || 6);
     await Promise.all(pick.map(async (c) => {
       let r;
       try { r = await ctx.web.fetch(c.src, { from: v.url }); } catch (e) { return; }
@@ -271,7 +300,11 @@ exports.gather = async ({ search, kind, words, page }, ctx) => {
       ctx.emit('item.added', { search: s.id, kind, item: id });
     }));
   }));
-  return `Looked at ${looked} of ${visits.length} page${visits.length === 1 ? '' : 's'} and added ${added}. Now: pyl inspiration search --id ${s.id} --kind ${kind}, drop the ones that don't fit (pyl inspiration drop), and look further where fewer than 8 fit.`;
+  const mine = (await itemsOf(ctx, `searches/${s.id}`)).filter((x) => x.kind === kind && x.at >= t0);
+  return `Looked at ${looked} of ${visits.length} page${visits.length === 1 ? '' : 's'} and added ${added}:\n` +
+    mine.map((x) => `  ${x.id}  ${x.title}  (${x.source})`).join('\n') +
+    `\n\nNow drop every one of these that isn't clearly both about “${s.ask}” and ${kind}, in one command: pyl inspiration drop --search ${s.id} --item <id> --item <id> …` +
+    `\nThen, if fewer than 8 ${kind} are left, gather again with the next word (up to 3 gathers), or open sources yourself where gather brings back nothing.`;
 };
 
 // Where an agent is looking, for the page's live line: one entry per kind.
@@ -314,11 +347,18 @@ exports.add = async (a, ctx) => {
 
 exports.drop = async ({ search, item }, ctx) => {
   await searchOf(ctx, search);
-  idOk(item, 'example');
-  const it = await ctx.data.read(`searches/${search}/items/${item}.json`, null);
-  if (!it) throw new Error(`No example “${item}” in that search.`);
-  if (it.image) await ctx.data.remove(`searches/${search}/images/${it.image}`);
-  await ctx.data.remove(`searches/${search}/items/${item}.json`);
+  const ids = [].concat(item || []).map(String);
+  if (!ids.length) throw new Error('Give --item <id> (repeat it for several).');
+  const gone = [], missing = [];
+  for (const id of ids) {
+    idOk(id, 'example');
+    const it = await ctx.data.read(`searches/${search}/items/${id}.json`, null);
+    if (!it) { missing.push(id); continue; }
+    if (it.image) await ctx.data.remove(`searches/${search}/images/${it.image}`);
+    await ctx.data.remove(`searches/${search}/items/${id}.json`);
+    gone.push(id);
+  }
+  return `Dropped ${gone.length}.` + (missing.length ? ` Not in that search: ${missing.join(', ')}.` : '');
 };
 
 exports.forget = async ({ search }, ctx) => {

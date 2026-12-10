@@ -35,6 +35,26 @@
       },
       "does": "change"
     },
+    "gather": {
+      "about": "the fast first pass: search every source that's on for a kind at once, and add each result's picture",
+      "args": {
+        "search": "text",
+        "kind": "text",
+        "words": "text?",
+        "page": "list?"
+      },
+      "does": "change"
+    },
+    "look": {
+      "about": "say where you're looking for a kind (a source's id), so the person sees it; --done when that kind is finished",
+      "args": {
+        "search": "text",
+        "kind": "text",
+        "source": "text?",
+        "done": "boolean?"
+      },
+      "does": "change"
+    },
     "add": {
       "about": "add an example found for a search, with its picture",
       "args": {
@@ -133,7 +153,8 @@
   "events": {
     "search.started": "a search was started (keys: search, kinds)",
     "item.added": "an example was found (keys: search, kind, item)",
-    "search.planned": "an agent picked the kinds a search looks for (keys: search, kinds)"
+    "search.planned": "an agent picked the kinds a search looks for (keys: search, kinds)",
+    "search.looking": "an agent moved to a source, or finished a kind (keys: search, kind, source, done)"
   },
   "data": {
     "sources.json": {
@@ -319,7 +340,30 @@
     },
     "library/*/images/*": {
       "about": "A saved example's picture"
+    },
+    "searches/*/progress.json": {
+      "about": "Where the agents are looking: for each kind, the source being looked at now, and whether that kind is done.",
+      "schema": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "done": {
+              "type": "boolean"
+            },
+            "at": {
+              "type": "integer"
+            }
+          }
+        }
+      }
     }
   },
-  "needs": []
+  "needs": [
+    "web"
+  ]
 }

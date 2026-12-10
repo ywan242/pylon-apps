@@ -137,32 +137,29 @@ They see what you add at once, as a wall of pictures, so add each good one as yo
    What the ask says about mood or behavior ("calm", "scroll story") is what to look for in
    that kind, not another kind. Then:
      pyl inspiration plan --search <search> --kind <kind>
-2. Look. If you can run helpers side by side, split the sources among a few of them (give each
-   this guide, the search's id, the kind and its sources). For a kind:
-   a. pyl inspiration sources --kind <kind> lists the sources that are on for it: each one's
-      address, search address ({q} is where the words go, URL-encoded), how many pages to open
-      there (limit) and notes. Use only "browse" ones; skip "person" and "signed-in" ones.
-   b. Search each source with a few words from the ask (pyl browse "<search address>" links, or
-      text), or browse its lists when it has no search address. Open the results that look right.
-      Judge each against the ask: the kind, the mood, the subject, how well it's made, how recent.
-   c. Get its picture: the work itself, not the site around it. Best is the source's own image
-      of it (find the image's address in the page, then
-      pyl browse <image address> download --from <page> --out <name>); for photos always this,
-      the photo file, never a screenshot of its page. Otherwise pyl browse <address> screenshot,
-      then crop it to the work (sips -c <height> <width> --cropOffset <y> <x>): no site menus,
-      search bars or cookie banners. For a site, open the site itself rather than its page on the
-      gallery. Look at the picture before adding it.
-   d. Add the ones that fit (7 or more out of 10), the best first:
-      pyl inspiration add --search <search> --kind <kind> --title "<its name>" --url <its page>
-        --source <source id> --why "<one short line on why it fits this ask>" --fit <1-10>
+2. Gather: the fast first pass. One command searches every source that's on for the kind, all at
+   once, and adds each result with its picture; the person sees them within seconds:
+     pyl inspiration gather --search <search> --kind <kind> --words "<2 or 3 words>"
+   Words are the subject, as a gallery would tag it: "coffee", "fruit drink", "fintech app". Not
+   the mood or the whole ask. For sources with no search address (pyl inspiration sources --kind
+   <kind> shows them) you may add their list pages that fit: --page <url> (repeat it).
+   Don't run helpers side by side and don't open sources one by one before this.
+3. Prune. pyl inspiration search --id <search> --kind <kind> lists what's there. Drop what
+   clearly doesn't fit the ask (wrong subject, wrong kind, plain bad): pyl inspiration drop
+   --search <search> --item <id>. Judge by title, source and picture; look at a picture only
+   when its title doesn't tell you.
+4. Only if fewer than 8 fit: gather again with other words, or open a few results yourself:
+   a. Before each source you open: pyl inspiration look --search <search> --kind <kind> --source <id>
+   b. pyl browse "<address>" links or text; open what looks right; judge it against the ask.
+   c. Its picture: the source's own image of the work (pyl browse <image address> download
+      --from <page> --out <name>), else pyl browse <address> screenshot, cropped to the work.
+   d. pyl inspiration add --search <search> --kind <kind> --title "<its name>" --url <its page>
+        --source <source id> --why "<one short line on why it fits>" --fit <1-10>
         --image @<file> [--moves] [--use free --license "<license>"]
-      --url is the page the person should open: the example itself (the live site, the pen, the
-      font's page), or the source's page about it. --moves when it's animated. --use free only
-      for sources whose use is free (stock photos, open fonts and icons), with the license.
-   e. Aim for 8 to 16 strong examples, from several sources. Fewer good ones beat many weak ones.
-3. Stop after about 15 minutes in all.
+5. Done: pyl inspiration look --search <search> --kind <kind> --done
+Be quick: the person is watching. Stop after about 5 minutes in all.
 
-If you were asked for more like one example, or for one kind only, skip the plan and look for
+If you were asked for more like one example, or for one kind only, skip the plan and gather for
 that kind (pyl inspiration search --id <search> shows what's there: don't add those again).
 
 Rules: these are references. Look and describe; never copy code or assets into the person's
@@ -190,7 +187,8 @@ exports.search = async ({ id, kind }, ctx) => {
   const s = await searchOf(ctx, id);
   let items = await itemsOf(ctx, `searches/${id}`);
   if (kind) items = items.filter((x) => x.kind === kind);
-  return Object.assign({}, s, { items });
+  const progress = await ctx.data.read(`searches/${id}/progress.json`, {});
+  return Object.assign({}, s, { items, progress });
 };
 
 exports.new = async ({ ask }, ctx) => {
@@ -211,6 +209,77 @@ exports.plan = async ({ search, kind }, ctx) => {
   await ctx.data.write(`searches/${s.id}/search.json`, s);
   ctx.emit('search.planned', { search: s.id, kinds: s.kinds });
   return `It looks for ${s.kinds.join(', ')}. Now look for each: pyl inspiration sources --kind <kind>.`;
+};
+
+// The fast first pass: search every source that's on for a kind at once (and any list pages
+// given), and add each result's own picture as it comes in. Seconds, not minutes: the agent
+// then only removes the weak ones and looks further where there are too few.
+const claimed = new Map(); // search id → addresses being added, so gathers side by side don't add one twice
+exports.gather = async ({ search, kind, words, page }, ctx) => {
+  const s = await searchOf(ctx, search);
+  kindOk(kind);
+  words = String(words || '').trim();
+  const pages = (page || []).map(String).filter((u) => /^https?:\/\//.test(u));
+  if (!words && !pages.length) throw new Error('Give --words (a few words to search for) or --page <a list page>.');
+  if (!s.kinds.includes(kind)) { s.kinds.push(kind); await ctx.data.write(`searches/${s.id}/search.json`, s); }
+  const all = await sourcesOf(ctx);
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+  const on = all.filter((x) => x.on && !x.new && (x.via || 'browse') === 'browse' && x.kinds.includes(kind));
+  const visits = [];
+  for (const x of on) if (x.search && words) visits.push({ src: x, url: x.search.replace('{q}', encodeURIComponent(words)) });
+  for (const u of pages) { const x = all.find((y) => host(y.url) === host(u)); visits.push({ src: x || { id: host(u), name: host(u), url: u, limit: 6 }, url: u }); }
+  if (!claimed.has(s.id)) claimed.set(s.id, new Set());
+  const have = claimed.get(s.id);
+  for (const x of await itemsOf(ctx, `searches/${s.id}`)) have.add(x.url.replace(/\/+$/, ''));
+  let added = 0, looked = 0;
+  const progress = async (src) => {
+    const p = await ctx.data.read(`searches/${s.id}/progress.json`, {});
+    p[kind] = { at: Date.now(), source: src, done: false };
+    await ctx.data.write(`searches/${s.id}/progress.json`, p);
+    ctx.emit('search.looking', { search: s.id, kind, source: src, done: false });
+  };
+  await progress(visits.length > 1 ? `${visits.length} sites` : (visits[0] && visits[0].src.id) || '');
+  await Promise.all(visits.map(async (v) => {
+    let pg;
+    try { pg = await ctx.web.page(v.url); } catch (e) { return; }
+    looked++;
+    const root = host(v.src.url);
+    const cards = ((pg.pics && pg.pics.cards) || []).filter((c) => {
+      const p = (() => { try { return new URL(c.href); } catch (e) { return null; } })();
+      if (!p || p.pathname.replace(/\/+$/, '') === '' || /\/(go|out|ad|ads|sponsor)\b|[?&](utm_|ref=)|sponsor/i.test(c.href)) return false; // home links, ads
+      if (/\/(letters?|newsletter|blog|articles?|news|category|categories|tags?|authors?|users?|profile|collections?|jobs|pricing|about|login|signup|submit)(\/|$)/i.test(p.pathname)) return false; // the gallery's own pages
+      if (host(c.href) !== root && host(c.href) !== host(v.url)) return false; // off the site: ads, other galleries
+      return c.title && !/^(lapa ninja|land-book|awwwards|one page love|siteinspire)$/i.test(c.title);
+    });
+    const seen = new Set();
+    const pick = cards.filter((c) => { const k = c.href.replace(/\/+$/, ''); if (seen.has(k) || have.has(k)) return false; seen.add(k); have.add(k); return true; }).slice(0, v.src.limit || 6);
+    await Promise.all(pick.map(async (c) => {
+      let r;
+      try { r = await ctx.web.fetch(c.src, { from: v.url }); } catch (e) { return; }
+      if (!r || r.status >= 400 || !r.bytes || !r.bytes.length) return;
+      const pic = picture(r.bytes);
+      if (!pic) return;
+      const id = `${slug(c.title, 24) || 'item'}-${rnd()}`;
+      const it = { id, kind, title: c.title.slice(0, 120), url: c.href, source: v.src.id, why: `In ${v.src.name}’s results${words ? ` for “${words}”` : ''}.`, fit: 5, at: Date.now(), by: who(ctx), image: `${id}.${pic.ext}` };
+      if (pic.w && pic.h) { it.w = pic.w; it.h = pic.h; }
+      await ctx.data.write(`searches/${s.id}/images/${it.image}`, r.bytes);
+      await ctx.data.write(`searches/${s.id}/items/${id}.json`, it);
+      added++;
+      ctx.emit('item.added', { search: s.id, kind, item: id });
+    }));
+  }));
+  return `Looked at ${looked} of ${visits.length} page${visits.length === 1 ? '' : 's'} and added ${added}. Now: pyl inspiration search --id ${s.id} --kind ${kind}, drop the ones that don't fit (pyl inspiration drop), and look further where fewer than 8 fit.`;
+};
+
+// Where an agent is looking, for the page's live line: one entry per kind.
+exports.look = async ({ search, kind, source, done }, ctx) => {
+  const s = await searchOf(ctx, search);
+  kindOk(kind);
+  const p = await ctx.data.read(`searches/${s.id}/progress.json`, {});
+  p[kind] = Object.assign({}, p[kind] || {}, { at: Date.now() }, source ? { source: String(source).trim().slice(0, 60) } : {}, done ? { done: true } : { done: false });
+  await ctx.data.write(`searches/${s.id}/progress.json`, p);
+  ctx.emit('search.looking', { search: s.id, kind, source: p[kind].source || '', done: !!done });
+  return done ? 'Marked done.' : 'OK.';
 };
 
 exports.add = async (a, ctx) => {

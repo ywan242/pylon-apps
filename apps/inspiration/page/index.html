@@ -8,72 +8,52 @@
 <script src="/_pylon/ui.js"></script>
 </head>
 <body>
-<nav class="top">
-  <div class="ui-tabs" role="tablist">
-    <button type="button" role="tab" data-view="search">Search</button>
-    <button type="button" role="tab" data-view="library">Library</button>
-    <button type="button" role="tab" data-view="sources">Sources</button>
-  </div>
-</nav>
+<header class="bar">
+  <button id="home-btn" type="button" class="ui-button quiet ui-icon-button" aria-label="Home" hidden><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+  <form id="q-form" class="q" role="search" autocomplete="off">
+    <svg class="q-ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+    <input id="q" type="text" placeholder="Describe what you're making" aria-label="Describe what you're making" spellcheck="false">
+    <button id="q-clear" type="button" class="q-x" aria-label="Clear" hidden><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></svg></button>
+    <span class="q-line" aria-hidden="true"></span>
+    <div id="recents" class="recents" role="listbox" hidden></div>
+  </form>
+  <nav class="nav">
+    <button type="button" class="ui-button quiet" data-view="saved">Saved</button>
+    <button type="button" class="ui-button quiet ui-icon-button" data-view="sources" aria-label="Sources" title="Sources"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h5M10.5 4.5h3M2.5 11.5h2M7.5 11.5h6"/><circle cx="9" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/></svg></button>
+  </nav>
+</header>
 
 <main id="home" hidden>
-  <div class="ask">
-    <h1>What are you making?</h1>
-    <p id="lede" class="lede"></p>
-    <div class="box">
-      <textarea id="ask" rows="1" placeholder="A landing page for a sleep-tracking ring" aria-label="What you're making"></textarea>
-      <button id="start" type="button" class="ui-button primary" title="Search (⌘↩)">Search</button>
-    </div>
-    <div id="kinds" class="chips pick" role="radiogroup" aria-label="Kind of example"></div>
-  </div>
-  <section id="wallsec" class="ui-section">
-    <div class="ui-section-head"><h2 id="wall-h"></h2><span class="ui-spacer"></span><button id="wall-all" type="button" class="ui-button quiet sm" hidden>See all</button></div>
-    <div id="h-wall" class="wall"></div>
-  </section>
-  <section id="recent" class="ui-section" hidden>
-    <div class="ui-section-head"><h2>Recent</h2></div>
-    <div id="recent-list" class="ui-rows"></div>
-  </section>
+  <div id="h-wall" class="wall"></div>
 </main>
 
-<main id="search" hidden>
-  <div class="head">
-    <button id="back" type="button" class="ui-button ui-icon-button" aria-label="All searches"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
-    <h1 id="s-title"></h1>
-    <span id="s-count" class="ui-count"></span>
+<main id="results" hidden>
+  <div class="tabsrow">
+    <div id="r-tabs" class="kt" role="tablist"></div>
     <span class="ui-spacer"></span>
-    <button id="s-more" type="button" class="ui-button ui-icon-button" aria-label="More"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></svg></button>
+    <button id="r-more" type="button" class="ui-button quiet ui-icon-button" aria-label="More"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></svg></button>
   </div>
-  <div id="s-kinds" class="chips filter"></div>
+  <div id="r-wall" class="wall"></div>
+  <div id="r-empty"></div>
+  <p id="r-yourself" class="yourself" hidden></p>
+</main>
+
+<main id="saved" hidden>
+  <div class="tabsrow">
+    <div id="s-tabs" class="kt" role="tablist"></div>
+    <span class="ui-spacer"></span>
+    <button id="s-design" type="button" class="ui-button" hidden>Design from these</button>
+  </div>
   <div id="s-wall" class="wall"></div>
   <div id="s-empty"></div>
-  <p id="s-yourself" class="yourself" hidden></p>
-</main>
-
-<main id="library" hidden>
-  <div class="head">
-    <h1>Library</h1>
-    <span id="l-count" class="ui-count"></span>
-    <span class="ui-spacer"></span>
-    <button id="l-design" type="button" class="ui-button primary" hidden>Design from these</button>
-  </div>
-  <div id="l-cols" class="chips filter"></div>
-  <div id="l-wall" class="wall"></div>
-  <div id="l-empty"></div>
 </main>
 
 <main id="sources" hidden>
-  <div class="head">
-    <h1>Sources</h1>
-    <span id="o-count" class="ui-count"></span>
-    <span class="ui-spacer"></span>
-    <form id="o-add" class="add">
-      <input id="o-url" class="ui-field" placeholder="Paste a site to add" autocomplete="off" aria-label="Address of a site to add">
-      <button type="submit" class="ui-button">Add</button>
-    </form>
-  </div>
   <div id="o-new"></div>
   <div id="o-groups"></div>
+  <form id="o-add" class="add">
+    <input id="o-url" class="ui-field" placeholder="Add a site" autocomplete="off" aria-label="Address of a site to add">
+  </form>
 </main>
 
 <script src="app.js"></script>

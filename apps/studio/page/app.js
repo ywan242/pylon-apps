@@ -263,6 +263,7 @@ function drawBusy() {
   $('view').classList.toggle('busy', S.asks.some((a) => mine(a) && a.state === 'working' && !partOf(a)));
 }
 function setAsking(on) {
+  if (on && window.ui) ui.closeMenu();
   S.asking = on;
   $('ask').classList.toggle('on', on);
   $('ask').setAttribute('aria-pressed', String(on));
@@ -380,12 +381,13 @@ function drawLayer() {
 /* Setting and Export menus */
 $('setting').onclick = async (e) => {
   const btn = e.currentTarget;
+  S.draft = null; setAsking(false);
   S.saved = await settingValues(await savedSettings());
   const cur = settingNamed(S.obj.setting, S.saved).name;
   ui.menu(btn, BUILT_IN.concat(S.saved).map((s) => ({
     icon: `<span class="sw" style="background:${esc(swatchOf(s))}"></span>`,
-    label: s.name + (s.name === cur ? '  ✓' : ''),
-    detail: s.about || '',
+    label: s.name,
+    detail: s.name === cur ? '✓' : '',
     run: async () => {
       S.obj.setting = s.name;
       if (S.stage) { S.stage.setSetting(s); S.dirty = 2; }

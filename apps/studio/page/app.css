@@ -52,7 +52,9 @@ body { margin: 0; display: flex; flex-direction: column; }
 .tools .ui-button.on { background: var(--accent-soft); color: var(--accent-text); }
 .tools .sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
 .sw { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); flex: none; display: inline-block; }
-.ui-menu .sw { width: 28px; height: 28px; border-radius: var(--r-sm); margin-right: 2px; }
+.settings-menu { min-width: 200px; }
+.settings-menu .sw { width: 16px; height: 16px; }
+.settings-menu .ui-detail { color: var(--text); }
 .hint { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); padding: 4px 10px; border-radius: var(--r-md); background: var(--solid, #16171A); color: var(--on-solid, #fff); font-size: var(--t-sm); line-height: 16px; white-space: nowrap; pointer-events: none; animation: ui-fade var(--d-base) var(--ease-out); }
 .help { position: absolute; right: var(--s-4); bottom: calc(var(--s-4) + 9px); color: rgba(255,255,255,.75); font-size: var(--t-sm); text-shadow: 0 1px 2px rgba(0,0,0,.4); pointer-events: none; }
 .view.light .help { color: var(--text-dim); text-shadow: none; }

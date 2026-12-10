@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "at": "2026-12-10T22:53:25.957Z",
+  "at": "2026-12-10T23:02:32.169Z",
   "apps": [
     {
       "id": "inspiration",
@@ -24,13 +24,13 @@
       "about": "3D objects agents make and dress with the best materials, rendered like product shots. Read first: pyl studio guide",
       "blurb": "3D objects agents make and dress with the best materials",
       "cat": "Design",
-      "notes": "Parts can wear pictures: wood grain, stone, fabric, a printed label or pattern, made by the agent with your image sign-in.",
+      "notes": "A tidier Setting menu.",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjM2EzYjQyIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTYxNzFhIi8+PC9saW5lYXJHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9ImIiIGN4PSIuMzgiIGN5PSIuMzIiIHI9Ii43Ij48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmQ5YTgiLz48c3RvcCBvZmZzZXQ9Ii40NSIgc3RvcC1jb2xvcj0iI2YwOGE0YiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzlhM2ExYSIvPjwvcmFkaWFsR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGVsbGlwc2UgY3g9IjMyIiBjeT0iNDgiIHJ4PSIxNSIgcnk9IjMuNSIgZmlsbD0iIzAwMCIgb3BhY2l0eT0iLjQ1Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMCIgcj0iMTUiIGZpbGw9InVybCgjYikiLz48ZWxsaXBzZSBjeD0iMjYiIGN5PSIyMyIgcng9IjUiIHJ5PSIzIiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuNTUiIHRyYW5zZm9ybT0icm90YXRlKC0zMCAyNiAyMykiLz48L3N2Zz4K",
-      "v": 2,
+      "v": 3,
       "api": 1,
-      "size": 2928661,
-      "sha256": "49ef25feafe587553ec39d026b1ca8a847123f6051a95fba861e77ca5d38e5bd",
-      "file": "apps/studio-2.json"
+      "size": 2928766,
+      "sha256": "154371e9cc2bff13676bd0b716be0423654a4205e8ba9d59190978bb5bad360a",
+      "file": "apps/studio-3.json"
     }
   ]
 }

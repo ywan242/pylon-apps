@@ -6,7 +6,7 @@ import * as THREE from './three/three.webgpu.js';
 import {
   Fn, Loop, uniform, uniformArray, float, int, vec2, vec3, vec4, mix, smoothstep, max, dot, sqrt, exp, length, sin, fract, floor, atan, step, abs,
   screenUV, positionWorld, positionLocal, positionView, normalWorld, texture, sRGBTransferEOTF, materialColor, materialEmissive, diffuseColor,
-  pass, mrt, output, emissive, normalView, packNormalToRGB, unpackRGBToNormal, velocity, sample, renderOutput, reflector, vertexColor,
+  pass, mrt, output, emissive, normalView, packNormalToRGB, unpackRGBToNormal, velocity, sample, renderOutput, reflector, vertexColor, uv,
 } from './three/three.tsl.js';
 import { ssgi } from './three/addons/tsl/display/SSGINode.js';
 import { traa } from './three/addons/tsl/display/TRAANode.js';
@@ -267,14 +267,22 @@ export class GpuStage {
       }
       // A glowing piece with its own colors glows in them.
       if (m.userData.glow && m.vertexColors) nm.emissiveNode = materialEmissive.mul(vertexColor().rgb);
+      if (m.userData.soft) {
+        // Only its own light, faded at the edges; added on top of what's behind.
+        nm.colorNode = vec3(0);
+        nm.opacityNode = m.userData.soft === 'uv' ? exp(uv().y.sub(0.5).mul(3.2).pow(2).negate())
+          : abs(dot(normalView, positionView.normalize().negate())).pow(1.6);
+      }
       if (spill && !m.userData.glow) {
-        const k = m.transmission > 0 ? 0.35 : 1; // glass catches glow more faintly
+        // Glass catches glow mostly at its rim, where it's seen edge-on.
+        const reach = m.transmission > 0 ? 2.2 : 1; // light inside glass reaches its whole edge
+        const k = m.transmission > 0 ? vec3(float(1).sub(abs(dot(normalView, positionView.normalize().negate())))).pow(vec3(11, 12, 13.5)).mul(5).add(float(1).sub(abs(dot(normalView, positionView.normalize().negate()))).pow(3).mul(0.5)).add(0.02) : float(1);
         nm.emissiveNode = Fn(() => {
           const acc = float(0).toVar(), tint = vec3(0).toVar();
           Loop(spill.n, ({ i }) => {
             const p = spill.P.element(i);
             const L = p.xyz.sub(positionWorld), d = length(L);
-            const f = max(0, float(1).sub(d.div(spill.R.mul(sqrt(p.w))))).toVar();
+            const f = max(0, float(1).sub(d.div(spill.R.mul(reach).mul(sqrt(p.w))))).toVar();
             f.mulAssign(f);
             const a = f.mul(p.w).mul(max(0, dot(normalWorld, L.div(max(d, 1e-4)))).mul(0.7).add(0.3));
             acc.addAssign(a); tint.addAssign(spill.Col.element(i).mul(a));

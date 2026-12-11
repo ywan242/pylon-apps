@@ -385,11 +385,18 @@ export class Stage {
   // Bloom only on what glows: a second render where everything else is black.
   renderBloom() {
     const glowing = new Set((this.model && this.model.userData.lights) || []), saved = new Map();
-    this.scene.traverse((o) => { if (o.isMesh && !glowing.has(o.material) && o.layers.isEnabled(0)) { saved.set(o, o.material); o.material = this.black; } });
+    // Glass lets the glow inside it through: hidden here rather than blacked out.
+    const hidden = [];
+    this.scene.traverse((o) => {
+      if (!o.isMesh || glowing.has(o.material) || !o.layers.isEnabled(0)) return;
+      if (o.material.transmission > 0 && o.visible) { o.visible = false; hidden.push(o); return; }
+      saved.set(o, o.material); o.material = this.black;
+    });
     this.camera.layers.disable(STAGE);
     this.bloomComposer.render();
     this.camera.layers.enable(STAGE);
     for (const [o, m] of saved) o.material = m;
+    for (const o of hidden) o.visible = true;
   }
 
   // The part under a point on the canvas (CSS px from its top left), or ''.

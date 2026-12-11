@@ -25,6 +25,7 @@ export const MATERIALS = {
   'rubber': { about: 'rubber, like a tire or a grip', color: '#1d1d1f', p: { roughness: 0.86, specularIntensity: 0.3 } },
   'stone/concrete': { about: 'concrete or stone', color: '#a9a6a0', p: { roughness: 0.92, specularIntensity: 0.25 } },
   'light': { about: 'glows (a bulb, a screen, a star); its color is the light’s; glow: n sets how strongly', color: '#f5cd2f', glow: 1, p: { roughness: 0.15, specularIntensity: 1 } },
+  'light/soft': { about: 'soft light with feathered edges that adds up where it overlaps: light trails, wisps, haze (best on ribbons)', color: '#ffffff', glow: 1, soft: true, p: { roughness: 1, metalness: 0, specularIntensity: 0, envMapIntensity: 0 } },
 };
 export const DEFAULT_MATERIAL = 'plastic/brick';
 
@@ -55,14 +56,20 @@ export function makeMaterial(name, color, o = {}) {
   if (!M) throw new Error(`No material “${name}”. Studio has: ${Object.keys(MATERIALS).join(', ')}.`);
   const c = new THREE.Color(color == null ? M.color : color);
   const p = Object.assign({ color: c }, M.p);
-  for (const k of ['roughness', 'metalness', 'clearcoat', 'transmission', 'thickness', 'ior', 'sheen', 'anisotropy', 'opacity']) if (typeof o[k] === 'number') p[k] = o[k];
+  for (const k of ['roughness', 'metalness', 'clearcoat', 'transmission', 'thickness', 'ior', 'sheen', 'anisotropy', 'opacity', 'iridescence', 'dispersion']) if (typeof o[k] === 'number') p[k] = o[k];
   if (M.wood && !o.texture) { p.map = woodTexture(M.wood); p.color = new THREE.Color(color == null ? '#ffffff' : color).lerp(new THREE.Color('#ffffff'), 0.4); }
   if (p.sheen) p.sheenColor = c.clone().lerp(new THREE.Color('#ffffff'), 0.3);
   if (typeof o.opacity === 'number' && o.opacity < 1) p.transparent = true;
   if (o.double) p.side = THREE.DoubleSide;
+  if (p.iridescence) Object.assign(p, { iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 520 });
+  // Glass doesn't hide what glows inside or behind it (soft light draws after it).
+  if (p.transmission > 0) p.depthWrite = false;
+  if (M.soft) Object.assign(p, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const m = new THREE.MeshPhysicalMaterial(p);
   m.userData.material = name;
   const glow = o.glow != null ? (o.glow === true ? 1 : Number(o.glow) || 0) : M.glow || 0;
   if (glow > 0) m.userData.glow = glow;
+  // Soft light fades out across a ribbon's width ('uv') or towards a shape's edges ('view').
+  if (M.soft) m.userData.soft = o.feather === 'uv' ? 'uv' : 'view';
   return m;
 }

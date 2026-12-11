@@ -31,6 +31,16 @@ export const BUILT_IN = [
     camera: { dof: 0.6 },
     finish: { exposure: 1, contrast: 1.08, saturation: 1.05, vignette: 0.3 },
   },
+  {
+    name: 'Night glass', about: 'Floating on near-black, no floor',
+    light: { room: '#000000', top: 0.15, key: 0.4, fill: 0.1, rim: 1.2, bounce: 0, strength: 0.4, rimLight: 0.6,
+      sun: { strength: 0.3, from: [-3, 5, 2], color: '#ffffff' } },
+    background: { center: '#181818', edge: '#111111', at: [0.5, 0.5] },
+    ground: { shadow: 0, contact: 0, reflection: 0 },
+    glow: { strength: 3, spill: 2, bloom: 0.45, bloomRadius: 0.3 },
+    camera: { dof: 0 },
+    finish: { exposure: 1, contrast: 1.05, saturation: 1, vignette: 0 },
+  },
 ];
 export const DEFAULT_SETTING = 'Studio white';
 

@@ -88,7 +88,8 @@ Units: 1 = one stud (8 mm). Brick methods take y in plates (a plate 0.4, a brick
     k.roundBox(x, y, z, w, h, d, radius, color, o)  (bottom centre)
     k.lathe(x, y, z, [[r, y], …], color)   turned around y: cups, vases, bottles, lamps
     k.tube([[x, y, z], …], r, color, { closed, colors })   handles, cables, rails, neon
-    k.ribbon([[x, y, z], …], width, color, { closed, twist, colors })   a flat band, both sides
+    k.ribbon([[x, y, z], …], width, color, { closed, twist, around, colors })   a flat band, both
+      sides; around: [x, y, z] lays it flat round that point, with no folds
     k.mesh(geometry, color, o)   any THREE geometry, already placed; a 'color' attribute colors
       it, glow included; o.sides: 2 for thin surfaces seen from both sides
   colors: ['#ff4fa8', '#4a86ff', …] fades along a tube or ribbon (round the loop when closed).
@@ -103,7 +104,9 @@ MATERIALS (pyl studio materials)
 Choose what the real thing would be made of: plastic/brick, plastic/matte, plastic/soft-touch,
 plastic/clear, metal/polished, metal/brushed, metal/gold, metal/chrome, paint/gloss,
 ceramic/glaze, ceramic/matte, glass/clear, glass/frosted, wood/oak, wood/walnut, fabric/cloth,
-paper/matte, rubber, stone/concrete, light (glows). A part's color tints its material.
+paper/matte, rubber, stone/concrete, light (glows), light/soft (soft light with feathered edges that adds up where it overlaps: light
+trails, glows, haze; best on ribbons). A part's color tints its material. Glass also takes
+dispersion (a color fringe) and iridescence (a soap-film sheen), 0–1.
 
 TEXTURES
 When a surface needs real detail (wood grain, stone, woven fabric, worn leather) or a print (a
@@ -127,7 +130,8 @@ label, a pattern, a logo of the person's own), give the part a picture on top of
 
 SETTINGS (pyl studio settings)
 Built in: Studio white (soft light on a white sweep), Warm glow (late sun on a wooden table,
-bokeh behind), Dark studio (rim lights on black, a glossy floor). To make one, save
+bokeh behind), Dark studio (rim lights on black, a glossy floor), Night glass (floating on
+near-black, no floor: for glass and soft light). Leave out ground.color for no floor. To make one, save
 data/settings/<name>.json: copy pyl studio settings --name "Studio white" and change it; give it a
 name and a one-line about. light.rimLight outlines edges from behind; ground.color adds a table or
 floor (ground.texture: a picture in data/settings/, e.g. "settings/slate.jpg"; ground.size: how far
@@ -137,7 +141,9 @@ WHAT THE PROTOTYPE TAUGHT
 - Less gloss reads as more color: strong clear coats reflect the studio and turn colors pastel.
 - Many glowing parts merge into haze: dim them (glow: 0.4) rather than adding light.
 - Glass bends only solid things behind it; on a plain background it looks like white plastic.
-  Something glowing inside glass makes it read as glass: the glass catches the glow's colors.
+  Something glowing inside glass makes it read as glass: the glass catches the glow's colors,
+  most at its rim. A thin bright core in light/soft plus a wider, fainter band of it round the
+  same path reads as a glowing light line; a colors list that fades to black eases its ends.
 - Metals need something to reflect: Studio white suits them less than Dark studio.
 - Check from every side, close up too: --sheet, --view close.
 - For the final picture, --renderer webgpu gives softer contact shading and cleaner edges; it's

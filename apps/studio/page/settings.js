@@ -37,7 +37,7 @@ export const BUILT_IN = [
       sun: { strength: 0.3, from: [-3, 5, 2], color: '#ffffff' } },
     background: { center: '#181818', edge: '#111111', at: [0.5, 0.5] },
     ground: { shadow: 0, contact: 0, reflection: 0 },
-    glow: { strength: 3, spill: 2, bloom: 0.45, bloomRadius: 0.3 },
+    glow: { strength: 3, spill: 2, bloom: 0.35, bloomRadius: 0.22 },
     camera: { dof: 0 },
     finish: { exposure: 1, contrast: 1.05, saturation: 1, vignette: 0 },
   },

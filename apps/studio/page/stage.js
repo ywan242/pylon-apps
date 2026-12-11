@@ -425,6 +425,13 @@ export class Stage {
     return r;
   }
 
+  // Before a picture: every shader built and one frame thrown away, so the first picture of a
+  // new model isn't missing what was still compiling.
+  async warm() {
+    try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { /* older drivers: the frame below does it */ }
+    this.render();
+    await new Promise((r) => setTimeout(r, 30));
+  }
   // The picture as it is now, drawn into a 2D canvas right after rendering (so nothing's lost).
   grab() {
     this.render();

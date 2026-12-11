@@ -71,5 +71,6 @@ export function makeMaterial(name, color, o = {}) {
   if (glow > 0) m.userData.glow = glow;
   // Soft light fades out across a ribbon's width ('uv') or towards a shape's edges ('view').
   if (M.soft) m.userData.soft = o.feather === 'uv' ? 'uv' : 'view';
+  if (M.soft && Array.isArray(o.front)) m.userData.front = o.front;
   return m;
 }

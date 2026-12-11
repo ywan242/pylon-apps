@@ -48,6 +48,8 @@ export function makeKit(o = {}) {
     if (glow != null) adj.glow = glow;
     if ((o.sides ?? p.o.sides) === 2) adj.double = true;
     if (o.feather) adj.feather = o.feather;
+    const front = o.front ?? p.o.front;
+    if (Array.isArray(front)) adj.front = front.slice(0, 3).map(Number);
     // A picture on the surface: texture (a file in the object's folder), tile (its size in studs),
     // wrap 'uv' to follow the shape's own UVs (a label around a mug) with repeat [u, v].
     const tex = o.texture ?? p.o.texture;
@@ -339,6 +341,7 @@ export function makeKit(o = {}) {
         const spill = !m.userData.glow, tri = m.userData.tri, glass = m.transmission > 0, vcGlow = !!(m.userData.glow && m.vertexColors), soft = m.userData.soft;
         if (!spill && !tri && !vcGlow && !soft) continue;
         if (soft === 'uv') m.defines = Object.assign({}, m.defines, { USE_UV: '' });
+        const front = soft && m.userData.front, disp = glass ? (m.dispersion || 0) : 0;
         m.onBeforeCompile = (sh) => {
           if (tri) {
             // The picture projected from three sides in model space, blended by the surface's
@@ -366,27 +369,44 @@ uniform sampler2D uTri; uniform float uTile; varying vec3 vTriP; varying vec3 vT
   totalEmissiveRadiance *= vColor.rgb;
 #endif`);
           }
+          if (front) {
+            // Brightest on the side facing the camera, measured round the point front names.
+            sh.uniforms.uFront = { value: new THREE.Vector3(...front) };
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+uniform vec3 uFront; varying vec3 vFrontP; varying vec3 vFrontC;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+vFrontP = (modelViewMatrix * vec4(transformed, 1.0)).xyz; vFrontC = (modelViewMatrix * vec4(uFront, 1.0)).xyz;`);
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vFrontP; varying vec3 vFrontC;`);
+          }
           if (soft) {
             // Only its own light, faded at the edges; added on top of what's behind.
             sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{
-  float fe = ${soft === 'uv' ? 'exp(-pow((vUv.y - 0.5) * 3.2, 2.0))' : 'pow(abs(dot(normalize(normal), normalize(vViewPosition))), 1.6)'};
+  float fe = ${soft === 'uv' ? 'exp(-pow((vUv.y - 0.5) * 4.5, 2.0))' : 'pow(abs(dot(normalize(normal), normalize(vViewPosition))), 1.6)'};
+  ${front ? 'fe *= pow(clamp(dot(normalize(vFrontP - vFrontC), normalize(-vFrontC)) * 0.5 + 0.5, 0.0, 1.0), 2.0);' : ''}
   outgoingLight = totalEmissiveRadiance; diffuseColor.a = fe; }
 #include <opaque_fragment>`);
           }
           if (spill) {
             Object.assign(sh.uniforms, u);
             sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec4 uSpillP[${N}]; uniform vec3 uSpillCol[${N}]; uniform int uSpillN; uniform float uSpillR, uSpillI; uniform vec3 uSpillC;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+uniform vec4 uSpillP[${N}]; uniform vec3 uSpillCol[${N}]; uniform int uSpillN; uniform float uSpillR, uSpillI; uniform vec3 uSpillC;
+// How much glass catches glow by how edge-on it's seen (ndv): a thin bright rim, and with
+// dispersion, thin color bands inside it (blue outermost, red innermost), as at a ball's edge.
+vec3 glassRim(float ndv, float disp) {
+  float e = 1.0 - ndv, r = sqrt(max(0.0, 1.0 - ndv * ndv));
+  vec3 bands = vec3(exp(-pow((r - 0.955) * 90.0, 2.0)), exp(-pow((r - 0.97) * 90.0, 2.0)), exp(-pow((r - 0.985) * 90.0, 2.0)));
+  return vec3(0.01 + 0.3 * pow(e, 4.0)) + 4.0 * pow(vec3(e), vec3(14.0, 15.0, 16.5)) + disp * 0.5 * bands * pow(r, 8.0);
+}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 sp = -vViewPosition; float acc = 0.0; vec3 tint = vec3(0.0);
   for (int i = 0; i < ${N}; i++) { if (i >= uSpillN) break;
     vec3 L = (viewMatrix * vec4(uSpillP[i].xyz, 1.0)).xyz - sp; float d = length(L);
     float f = max(0.0, 1.0 - d / (uSpillR * ${glass ? '2.2 * ' : ''}sqrt(uSpillP[i].w))); f *= f;
     float a = f * uSpillP[i].w * (0.3 + 0.7 * max(0.0, dot(normal, L / max(d, 1e-4))));
     acc += a; tint += a * uSpillCol[i]; }
-  totalEmissiveRadiance += ${glass ? '(0.02 + 0.5 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0) + 5.0 * pow(vec3(1.0 - abs(dot(normal, normalize(vViewPosition)))), vec3(11.0, 12.0, 13.5))) * ' : ''}diffuseColor.rgb * (tint / max(acc, 1e-4)) * uSpillC * uSpillI * (1.0 - exp(-acc)); }`);
+  totalEmissiveRadiance += ${glass ? `glassRim(abs(dot(normal, normalize(vViewPosition))), ${disp.toFixed(3)}) * ` : ''}diffuseColor.rgb * (tint / max(acc, 1e-4)) * uSpillC * uSpillI * (1.0 - exp(-acc)); }`);
           }
         };
-        m.customProgramCacheKey = () => (spill ? 'spill' + N + (glass ? 'g' : '') : '') + (tri ? 'tri' : '') + (vcGlow ? 'vc' : '') + (soft ? 'soft' + soft : '');
+        m.customProgramCacheKey = () => (spill ? 'spill' + N + (glass ? 'g' + disp : '') : '') + (front ? 'front' : '') + (tri ? 'tri' : '') + (vcGlow ? 'vc' : '') + (soft ? 'soft' + soft : '');
       }
       group.userData.spill = { u, local: spills.slice(0, N), radius: 2.4 };
       group.userData.lights = lights;

@@ -6,7 +6,7 @@ import * as THREE from './three/three.webgpu.js';
 import {
   Fn, Loop, uniform, uniformArray, float, int, vec2, vec3, vec4, mix, smoothstep, max, dot, sqrt, exp, length, sin, fract, floor, atan, step, abs,
   screenUV, positionWorld, positionLocal, positionView, normalWorld, texture, sRGBTransferEOTF, materialColor, materialEmissive, diffuseColor,
-  pass, mrt, output, emissive, normalView, packNormalToRGB, unpackRGBToNormal, velocity, sample, renderOutput, reflector, vertexColor, uv,
+  pass, mrt, output, emissive, normalView, packNormalToRGB, unpackRGBToNormal, velocity, sample, renderOutput, reflector, vertexColor, uv, modelViewMatrix, clamp,
 } from './three/three.tsl.js';
 import { ssgi } from './three/addons/tsl/display/SSGINode.js';
 import { traa } from './three/addons/tsl/display/TRAANode.js';
@@ -270,13 +270,18 @@ export class GpuStage {
       if (m.userData.soft) {
         // Only its own light, faded at the edges; added on top of what's behind.
         nm.colorNode = vec3(0);
-        nm.opacityNode = m.userData.soft === 'uv' ? exp(uv().y.sub(0.5).mul(3.2).pow(2).negate())
+        let fe = m.userData.soft === 'uv' ? exp(uv().y.sub(0.5).mul(4.5).pow(2).negate())
           : abs(dot(normalView, positionView.normalize().negate())).pow(1.6);
+        if (m.userData.front) { // brightest on the side facing the camera, round that point
+          const c = modelViewMatrix.mul(vec4(vec3(...m.userData.front), 1)).xyz; // in view space: the camera is at 0
+          fe = fe.mul(clamp(dot(positionView.sub(c).normalize(), c.negate().normalize()).mul(0.5).add(0.5), 0, 1).pow(2));
+        }
+        nm.opacityNode = fe;
       }
       if (spill && !m.userData.glow) {
         // Glass catches glow mostly at its rim, where it's seen edge-on.
         const reach = m.transmission > 0 ? 2.2 : 1; // light inside glass reaches its whole edge
-        const k = m.transmission > 0 ? vec3(float(1).sub(abs(dot(normalView, positionView.normalize().negate())))).pow(vec3(11, 12, 13.5)).mul(5).add(float(1).sub(abs(dot(normalView, positionView.normalize().negate()))).pow(3).mul(0.5)).add(0.02) : float(1);
+        const k = m.transmission > 0 ? glassRim(abs(dot(normalView, positionView.normalize().negate())), m.dispersion || 0) : float(1);
         nm.emissiveNode = Fn(() => {
           const acc = float(0).toVar(), tint = vec3(0).toVar();
           Loop(spill.n, ({ i }) => {
@@ -343,9 +348,9 @@ export class GpuStage {
     this.placeTurn();
     // Shaders build in the background: the first frames after a new pipeline are thrown away,
     // with time for every shader to finish, before the frames that count.
-    if (!this.warm) {
+    if (!this.warmed) {
       for (let i = 0; i < 6; i++) { this.pipeline.render(); await new Promise((r) => setTimeout(r, 60)); }
-      this.warm = true;
+      this.warmed = true;
     }
     this.refl.visible = this.reflection > 0;
     this.fx.focus.value = this.camera.position.distanceTo(this.controls.target);
@@ -382,6 +387,14 @@ export class GpuStage {
   }
 
   dispose() { try { this.renderer.dispose(); } catch (e) { /* gone */ } }
+}
+
+// How much glass catches glow by how edge-on it's seen (as kit.js): a thin bright rim, and with
+// dispersion, thin color bands inside it (blue outermost, red innermost).
+function glassRim(ndv, disp) {
+  const e = float(1).sub(ndv), r = sqrt(max(0, float(1).sub(ndv.mul(ndv))));
+  const band = (c) => exp(r.sub(c).mul(90).pow(2).negate());
+  return vec3(e.pow(4).mul(0.3).add(0.01)).add(vec3(e).pow(vec3(14, 15, 16.5)).mul(4)).add(vec3(band(0.955), band(0.97), band(0.985)).mul(r.pow(8)).mul(disp * 0.5));
 }
 
 // Framing, views and the turntable are the same as the WebGL stage's.

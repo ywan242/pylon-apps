@@ -76,6 +76,7 @@ async function staged(a, w, h) {
   await st.ready;
   const v = a.view || [0.3, 0.17, 1];
   st.view(v[0], v[1], v[2]);
+  if (typeof st.warm === 'function') await st.warm();
   return { st, g, S };
 }
 pylon.jobs.on('render', async (a) => {

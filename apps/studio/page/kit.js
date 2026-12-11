@@ -382,7 +382,7 @@ varying vec3 vFrontP; varying vec3 vFrontC;`);
             // Only its own light, faded at the edges; added on top of what's behind.
             sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{
   float fe = ${soft === 'uv' ? 'exp(-pow((vUv.y - 0.5) * 4.5, 2.0))' : 'pow(abs(dot(normalize(normal), normalize(vViewPosition))), 1.6)'};
-  ${front ? 'fe *= pow(clamp(dot(normalize(vFrontP - vFrontC), normalize(-vFrontC)) * 0.5 + 0.5, 0.0, 1.0), 2.0);' : ''}
+  ${front ? 'fe *= pow(clamp(dot(normalize(vFrontP - vFrontC), normalize(-vFrontC)) * 0.5 + 0.5, 0.0, 1.0), 6.0);' : ''}
   outgoingLight = totalEmissiveRadiance; diffuseColor.a = fe; }
 #include <opaque_fragment>`);
           }
@@ -395,7 +395,7 @@ uniform vec4 uSpillP[${N}]; uniform vec3 uSpillCol[${N}]; uniform int uSpillN; u
 vec3 glassRim(float ndv, float disp) {
   float e = 1.0 - ndv, r = sqrt(max(0.0, 1.0 - ndv * ndv));
   vec3 bands = vec3(exp(-pow((r - 0.955) * 90.0, 2.0)), exp(-pow((r - 0.97) * 90.0, 2.0)), exp(-pow((r - 0.985) * 90.0, 2.0)));
-  return vec3(0.01 + 0.3 * pow(e, 4.0)) + 4.0 * pow(vec3(e), vec3(14.0, 15.0, 16.5)) + disp * 0.5 * bands * pow(r, 8.0);
+  return vec3(0.01 + 0.25 * pow(e, 3.0)) + 5.0 * pow(vec3(e), vec3(11.0, 12.0, 13.5)) + disp * 0.5 * bands * pow(r, 8.0);
 }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 sp = -vViewPosition; float acc = 0.0; vec3 tint = vec3(0.0);
   for (int i = 0; i < ${N}; i++) { if (i >= uSpillN) break;

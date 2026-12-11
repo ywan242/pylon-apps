@@ -274,9 +274,11 @@ export class GpuStage {
           : abs(dot(normalView, positionView.normalize().negate())).pow(1.6);
         if (m.userData.front) { // brightest on the side facing the camera, round that point
           const c = modelViewMatrix.mul(vec4(vec3(...m.userData.front), 1)).xyz; // in view space: the camera is at 0
-          fe = fe.mul(clamp(dot(positionView.sub(c).normalize(), c.negate().normalize()).mul(0.5).add(0.5), 0, 1).pow(2));
+          fe = fe.mul(clamp(dot(positionView.sub(c).normalize(), c.negate().normalize()).mul(0.5).add(0.5), 0, 1).pow(6));
         }
-        nm.opacityNode = fe;
+        // The fade goes into the glow itself, so bloom (which reads the glow) fades with it.
+        nm.emissiveNode = (nm.emissiveNode || materialEmissive).mul(fe);
+        nm.opacityNode = float(1);
       }
       if (spill && !m.userData.glow) {
         // Glass catches glow mostly at its rim, where it's seen edge-on.
@@ -394,7 +396,7 @@ export class GpuStage {
 function glassRim(ndv, disp) {
   const e = float(1).sub(ndv), r = sqrt(max(0, float(1).sub(ndv.mul(ndv))));
   const band = (c) => exp(r.sub(c).mul(90).pow(2).negate());
-  return vec3(e.pow(4).mul(0.3).add(0.01)).add(vec3(e).pow(vec3(14, 15, 16.5)).mul(4)).add(vec3(band(0.955), band(0.97), band(0.985)).mul(r.pow(8)).mul(disp * 0.5));
+  return vec3(e.pow(3).mul(0.25).add(0.01)).add(vec3(e).pow(vec3(11, 12, 13.5)).mul(5)).add(vec3(band(0.955), band(0.97), band(0.985)).mul(r.pow(8)).mul(disp * 0.5));
 }
 
 // Framing, views and the turntable are the same as the WebGL stage's.

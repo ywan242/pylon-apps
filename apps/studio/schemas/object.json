@@ -1,19 +1,82 @@
 {
   "type": "object",
-  "required": ["title", "brief", "setting", "made"],
+  "required": [
+    "title",
+    "brief",
+    "setting",
+    "made"
+  ],
   "additionalProperties": false,
   "properties": {
-    "title": { "type": "string", "minLength": 1, "maxLength": 80 },
-    "brief": { "type": "string", "description": "what the person asked for, in their words" },
-    "setting": { "type": "string", "minLength": 1, "description": "the name of its Setting: built in, or one in settings/" },
-    "picture": { "type": "string", "description": "the file name of the person's picture, in its folder" },
-    "view": {
-      "type": "object", "description": "the camera for its main picture: az (around) and el (up) in radians, dist (1 frames the whole object)",
-      "additionalProperties": false,
-      "properties": { "az": { "type": "number" }, "el": { "type": "number" }, "dist": { "type": "number", "minimum": 0.2, "maximum": 4 } }
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
     },
-    "made": { "type": "integer" },
-    "changed": { "type": "integer" },
-    "by": { "type": "string" }
+    "brief": {
+      "type": "string",
+      "description": "what the person asked for, in their words"
+    },
+    "setting": {
+      "type": "string",
+      "minLength": 1,
+      "description": "the name of its Setting: built in, or one in settings/"
+    },
+    "picture": {
+      "type": "string",
+      "description": "the file name of the person's picture, in its folder"
+    },
+    "view": {
+      "type": "object",
+      "description": "the camera for its main picture: az (around) and el (up) in radians, dist (1 frames the whole object)",
+      "additionalProperties": false,
+      "properties": {
+        "az": {
+          "type": "number"
+        },
+        "el": {
+          "type": "number"
+        },
+        "dist": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 4
+        }
+      }
+    },
+    "params": {
+      "type": "object",
+      "description": "its named numbers' own values (k.param in model.js, uniforms in effect.glsl), over their defaults: a number, or a list of numbers for a vec2/vec3/vec4",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 4
+          }
+        ]
+      }
+    },
+    "loop": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 60,
+      "description": "an effect's loop length in seconds (iDuration); 6 when not set"
+    },
+    "made": {
+      "type": "integer"
+    },
+    "changed": {
+      "type": "integer"
+    },
+    "by": {
+      "type": "string"
+    }
   }
 }

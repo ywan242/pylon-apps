@@ -1,1 +1,7 @@
-{"v": 10, "blurb": "3D objects agents make and dress with the best materials", "cat": "Design", "notes": "Glass rims are a thin bright edge with a blue and orange fringe, and glass no longer blooms in WebGPU.", "icon": "icon.svg"}
+{
+  "v": 11,
+  "blurb": "3D objects agents make and dress with the best materials",
+  "cat": "Design",
+  "notes": "Effects: a picture drawn by a shader, looping, for designed graphics (glows, light streaks, orbs). Compare against a reference picture, named numbers the agent can set and fit to it, MP4 video export, and Render in the Export menu for the best-quality picture from the angle on screen.",
+  "icon": "icon.svg"
+}

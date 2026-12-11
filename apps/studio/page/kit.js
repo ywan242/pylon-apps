@@ -31,6 +31,8 @@ export function makeKit(o = {}) {
   const geos = new Map();
   const spills = [];            // [position, weight, color]: glowing things that light what's near them
   const problems = [];
+  const params = [];            // its named numbers: k.param
+  const values = o.params || {};
   let cur = null;
   const col = (c) => (c == null ? null : typeof c === 'string' ? (COLORS[c] ?? new THREE.Color(c).getHex()) : c);
   const geo = (key, make) => { if (!geos.has(key)) geos.set(key, make()); return geos.get(key); };
@@ -103,6 +105,15 @@ export function makeKit(o = {}) {
   };
 
   const kit = {
+    // A named number: its value from the object's own (object.json "params", set with
+    // pyl studio set or tuned with pyl studio fit), else the default. range: [min, max].
+    param(name, value, range, about) {
+      name = String(name);
+      const r = Array.isArray(range) ? range.map(Number) : [null, null];
+      if (!params.some((q) => q.name === name)) params.push({ name, type: 'float', value: +value, min: r[0], max: r[1], about: about || '' });
+      const v = values[name];
+      return typeof v === 'number' && Number.isFinite(v) ? v : +value;
+    },
     COLORS, THREE,
     // Start (or go back to) a named part. Everything added after belongs to it.
     // o: { material, color, roughness, metalness, glow, … } for the whole part.
@@ -414,6 +425,7 @@ vec3 glassRim(float ndv, float side, float disp) {
       group.userData.spill = { u, local: spills.slice(0, N), radius: 2.4 };
       group.userData.lights = lights;
       group.userData.problems = problems;
+      group.userData.params = params;
       group.userData.ready = Promise.all(loads);
       group.userData.tris = tris; // the stage scales their tile with the model
       group.userData.triM = triM; // and sets where the turntable stands

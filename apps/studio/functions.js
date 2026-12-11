@@ -31,18 +31,33 @@ function viewOf(v, own) {
   if (n.length >= 2 && n.every((x) => Number.isFinite(x))) return [n[0], n[1], n[2] || 1];
   throw new Error(`“${v}” isn’t a view: front, back, left, right, top, close, or "az,el,dist" in radians.`);
 }
+// What the page needs to draw an object of either kind: a 3D model (model.js) or an effect
+// (effect.glsl), with its named numbers and reference picture.
+async function base(ctx, id, o) {
+  const files = await ctx.data.list(`objects/${id}`);
+  return { object: id, kind: files.includes('effect.glsl') && !files.includes('model.js') ? 'effect' : 'model', params: o.params || {}, picture: o.picture || '', duration: o.loop || 6 };
+}
 async function job(ctx, name, args) {
   const r = await ctx.page.run(name, args);
   if (r && r.error) throw new Error(r.error);
   return r;
 }
 
-const GUIDE = `Studio: 3D objects you make for the person, dressed in the best materials.
+const GUIDE = `Studio: 3D objects and effects you make for the person, finished like product shots
+or motion graphics.
 
 The person only says what they want ("a brick holiday tree with warm lights", "this mug in
 brushed steel") and looks at the result. You make the model, choose every material and the
 Setting, and render, look and fix until it looks like a finished product photo. They never pick
 materials or tune lights; don't ask them to.
+
+FIRST, WHICH KIND
+A thing with a shape, lit in a scene (a mug, a tree, a product) is a 3D MODEL (model.js, the
+kit below). A designed graphic, where every glow, line and edge sits where it was put (a glowing
+orb, a light streak, a loop of light, an abstract mark, a gradient) is an EFFECT (effect.glsl,
+pyl studio new --kind effect; see EFFECTS). If the person's picture looks drawn rather than
+photographed, make an effect: lighting a scene until it looks like a drawing fights you at every
+step.
 
 MAKING ONE
 1. The object: the person may have made it from Studio's home (you were given its folder), or
@@ -63,11 +78,54 @@ MAKING ONE
 5. Fix the biggest problem first. Decide whether it's the MODEL (shape, parts, colors,
    materials: edit model.js) or the SETTING (light, background, glow, finish: pick another, or
    save your own). Mixing them up wastes rounds. When your eyes disagree with a picture, measure:
-   pyl studio measure <id> --region "0.4,0.3,0.6,0.5" [--without bloom].
+   pyl studio measure <id> --region "0.4,0.3,0.6,0.5" [--without bloom]. With a reference
+   picture, compare against it every round (MATCHING A PICTURE).
 6. Repeat until it looks right, not a fixed count (stop by 20 rounds). Keep short notes in
    objects/<id>/notes.md so later changes build on them.
 7. Pick the Setting that suits it: pyl studio setting <id> --use "Warm glow". Then
    pyl studio render <id> once more: the main view with its own Setting is the picture home shows.
+
+MATCHING A PICTURE
+pyl studio compare <id> saves render | reference | difference and says how far off it is (under 8
+is close, over 25 is far), which regions are most off and how (brighter, darker, bluer), and with
+--points "0.4,0.35; 0.12,0.5" both pictures' colors at those spots. Work like this:
+- Measure the reference before writing anything: where things sit, how wide, how bright, which
+  colors, at a dozen points. Build to those numbers, not to your memory of the picture.
+- Line up the framing first (the object's position and size): everything else compares wrong
+  until it matches. For a model: --view "az,el,dist"; for an effect: its own coordinates.
+- Then the biggest region the comparison names; then the next.
+- Name the numbers you tune (NAMED NUMBERS); pyl studio fit <id> tunes the ones with a range
+  toward the picture and keeps what helps. It finds values, not ideas: when it stops improving,
+  the shape is wrong, so change the shader or model. Thin lines score badly when a pixel off, so
+  judge edges and fringes by eye and by --points, not by the overall number.
+
+NAMED NUMBERS
+Numbers worth tuning get a name, a default and a range. In a model:
+  const glow = k.param('glow', 1.2, [0, 3], 'how bright the loop glows');
+In an effect, a uniform with a comment (EFFECTS). pyl studio set <id> lists them;
+pyl studio set <id> --value glow=0.9 --value tint=#ffeedd sets them (kept in object.json);
+--reset goes back to the defaults.
+
+EFFECTS (effect.glsl)
+A shader in Shadertoy's shape, drawn for every pixel:
+  uniform float glow;    // 0.8 [0, 2] how bright the glow is
+  uniform vec3 tint;     // #ffeedd the light's color
+  void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 q = (fragCoord - 0.5 * iResolution.xy) / iResolution.y;   // centred, y up
+    float d = length(q) - 0.3;
+    vec3 c = tint * glow * exp(-abs(d) * 60.0);
+    fragColor = vec4(1.0 - exp(-c), 1.0);   // a soft tone curve: bright adds up without clipping
+  }
+iResolution (pixels), iTime (seconds) and iDuration (its loop: 6 s, or pyl studio set <id>
+--loop 8). Use iTime / iDuration for motion, so the last frame meets the first. Its frame takes
+the reference picture's shape. Build it in layers, one function each (background, body, edges,
+lights), each from what you measured. pyl studio check <id> gives compile errors with line
+numbers and flags named numbers it doesn't use (often a local variable with the same name).
+pyl studio render <id> --time 2 shows one moment; --sheet twelve through the loop.
+
+VIDEO
+pyl studio export <id> --as mp4 [--seconds 6] [--fps 30] [--size 1080]: an effect through its
+loop, or a model turning once. It's written into the object's export/ folder.
 
 A CHANGE ON A PART
 The person points at a part and asks ("make the star glass"). The ask names the object and the
@@ -77,6 +135,7 @@ what you did. Keep the part's name, so the person's pin stays on it.
 
 THE KIT (k)
 Units: 1 = one stud (8 mm). Brick methods take y in plates (a plate 0.4, a brick 3 plates).
+k.param(name, default, [min, max], about): a named number (NAMED NUMBERS).
   k.part(name, { material, color, roughness, metalness, glow })   everything after belongs to it
   Bricks: k.brick(x, y, z, w, d, h=3, color, o)  k.plate  k.tile  k.stud(x, y, z, color)
     k.branch(cx, y, cz, angle, len, w, droop, color, o) → tip   k.leaf(…) → tip
@@ -137,20 +196,13 @@ name and a one-line about. light.rimLight outlines edges from behind; ground.col
 floor (ground.texture: a picture in data/settings/, e.g. "settings/slate.jpg"; ground.size: how far
 it reaches); background.at moves the bright spot; bokeh and bokehAt put soft lights behind.
 
-WHAT THE PROTOTYPE TAUGHT
-- Less gloss reads as more color: strong clear coats reflect the studio and turn colors pastel.
+LESSONS
+- Less gloss reads as more color: strong clear coats turn colors pastel.
 - Many glowing parts merge into haze: dim them (glow: 0.4) rather than adding light.
-- Glass bends only solid things behind it; on a plain background it looks like white plastic.
-  Something glowing inside glass makes it read as glass: the glass catches the glow's colors,
-  most at its rim (dispersion adds a thin fringe there, blue on the left, orange on the right). A thin bright core in light/soft
-  plus a wider, fainter band round the same path reads as a glowing line of light. To make it
-  brightest where it faces the camera, give the part front: [x, y, z] (its centre): it then reads
-  the same from every side, unlike colors fading to black, which are fixed to the shape.
-- Metals need something to reflect: Studio white suits them less than Dark studio.
-- Check from every side, close up too: --sheet, --view close.
-- For the final picture, --renderer webgpu gives softer contact shading and cleaner edges; it's
-  slower, so work in the default and finish with it.
-- Compare like with like: measure rather than eyeball two pictures with different Settings.
+- Glass on a plain background looks like white plastic; something glowing inside makes it read
+  as glass. Give a glowing part front: [x, y, z] (its centre) to keep it brightest facing you.
+- Metals need something to reflect: Dark studio suits them more than Studio white.
+- For the final picture, --renderer webgpu gives cleaner edges; work in the default.
 - Make things generic: don't recreate a specific commercial product or set.`;
 
 exports.guide = async () => GUIDE;
@@ -172,7 +224,9 @@ exports.show = async ({ object }, ctx) => {
   const shots = await ctx.data.list(`objects/${object}/shots`);
   return Object.assign({ id: object }, o, {
     folder: abs(ctx, `objects/${object}`),
-    model: files.includes('model.js') ? abs(ctx, `objects/${object}/model.js`) : '(none yet: write model.js here)',
+    kind: files.includes('effect.glsl') && !files.includes('model.js') ? 'effect' : 'model',
+    model: files.includes('model.js') ? abs(ctx, `objects/${object}/model.js`) : files.includes('effect.glsl') ? undefined : '(none yet: write model.js here, or effect.glsl for an effect)',
+    effect: files.includes('effect.glsl') ? abs(ctx, `objects/${object}/effect.glsl`) : undefined,
     picture: o.picture ? abs(ctx, `objects/${object}/${o.picture}`) : '',
     shots: shots.map((n) => abs(ctx, `objects/${object}/shots/${n}`)),
     notes: files.includes('notes.md') ? abs(ctx, `objects/${object}/notes.md`) : '',
@@ -187,7 +241,9 @@ function pictureExt(b) {
   if (b[0] === 0x47 && b[1] === 0x49) return 'gif';
   return '';
 }
-exports.new = async ({ brief, title, picture, setting }, ctx) => {
+exports.new = async ({ brief, title, picture, setting, kind }, ctx) => {
+  const effect = String(kind || 'model').toLowerCase() === 'effect';
+  if (kind && !['model', 'effect'].includes(String(kind).toLowerCase())) throw new Error('--kind model (a 3D object, the default) or --kind effect (a picture drawn by a shader).');
   brief = String(brief || '').trim();
   if (!brief && !(picture && (picture.bytes || picture).length)) throw new Error('Say what to make: --brief "…" (and --picture @look.png if you have one).');
   if (!title) {
@@ -212,7 +268,8 @@ exports.new = async ({ brief, title, picture, setting }, ctx) => {
   }
   await ctx.data.write(`objects/${id}/object.json`, o);
   ctx.emit('object.added', { object: id, title });
-  return { id, title, folder: abs(ctx, `objects/${id}`), next: `Write ${abs(ctx, `objects/${id}/model.js`)}, then pyl studio check ${id} and pyl studio render ${id}.` };
+  if (effect) return { id, title, folder: abs(ctx, `objects/${id}`), next: `Write ${abs(ctx, `objects/${id}/effect.glsl`)} (pyl studio guide: Effects), then pyl studio check ${id}, pyl studio render ${id}${o.picture ? ` and pyl studio compare ${id}` : ''}.` };
+  return { id, title, folder: abs(ctx, `objects/${id}`), next: `Write ${abs(ctx, `objects/${id}/model.js`)}, then pyl studio check ${id} and pyl studio render ${id}${o.picture ? ` and pyl studio compare ${id}` : ''}.` };
 };
 
 const rendererOf = (r) => {
@@ -220,12 +277,21 @@ const rendererOf = (r) => {
   if (s !== 'webgl' && s !== 'webgpu') throw new Error('--renderer webgl or --renderer webgpu.');
   return s;
 };
-exports.render = async ({ object, view, sheet, setting, size, renderer }, ctx) => {
+exports.render = async ({ object, view, sheet, setting, size, renderer, time }, ctx) => {
   const o = await objectOf(ctx, object);
+  const b = await base(ctx, object, o);
+  if (b.kind === 'effect') {
+    const px = Math.max(128, Math.min(2400, Math.round(size || (sheet ? 400 : 1200))));
+    const r = await job(ctx, 'render', Object.assign(b, { sheet: !!sheet, size: px, time: +time || 0 }));
+    const file = `objects/${object}/shots/${sheet ? 'sheet' : time ? `t${slug(String(time))}` : 'main'}.jpg`;
+    await ctx.data.write(file, r.jpg);
+    if (!sheet && !time) await ctx.data.write(`objects/${object}/shots/cover.jpg`, r.jpg);
+    return { picture: abs(ctx, file), params: r.params.length ? r.params : undefined, problems: r.problems.length ? r.problems : undefined, look: sheet ? `Twelve moments through its ${b.duration}s loop.` : o.picture ? `Look at it, then pyl studio compare ${object} to see how far it is from the reference.` : 'Open the picture and look hard; fix the biggest problem first.' };
+  }
   const rd = rendererOf(renderer);
   const v = viewOf(view, o.view);
   const px = Math.max(256, Math.min(2400, Math.round(size || (sheet ? 300 : 1200))));
-  const r = await job(ctx, 'render', { object, view: v, sheet: !!sheet, setting: setting || o.setting, saved: await savedSettings(ctx), size: px, renderer: rd });
+  const r = await job(ctx, 'render', Object.assign(b, { view: v, sheet: !!sheet, setting: setting || o.setting, saved: await savedSettings(ctx), size: px, renderer: rd }));
   const name = (sheet ? 'sheet' : (view ? slug(String(view)) || 'view' : 'main') + (setting ? '-' + slug(setting) : '')) + (rd === 'webgpu' ? '-webgpu' : '');
   const file = `objects/${object}/shots/${name}.jpg`;
   await ctx.data.write(file, r.jpg);
@@ -234,8 +300,8 @@ exports.render = async ({ object, view, sheet, setting, size, renderer }, ctx) =
 };
 
 exports.check = async ({ object }, ctx) => {
-  await objectOf(ctx, object);
-  const r = await job(ctx, 'check', { object });
+  const o = await objectOf(ctx, object);
+  const r = await job(ctx, 'check', await base(ctx, object, o));
   return Object.assign(r, { ok: !r.problems.length });
 };
 
@@ -247,7 +313,61 @@ exports.measure = async ({ object, region, without, view, setting }, ctx) => {
   const OK = ['bloom', 'dof', 'ao', 'grade', 'glow', 'spill', 'shadow', 'reflection', 'beams'];
   const bad = off.filter((x) => !OK.includes(x));
   if (bad.length) throw new Error(`--without takes ${OK.join(', ')}.`);
-  return job(ctx, 'measure', { object, region: q, without: off, view: viewOf(view, o.view), setting: setting || o.setting, saved: await savedSettings(ctx) });
+  return job(ctx, 'measure', Object.assign(await base(ctx, object, o), { region: q, without: off, view: viewOf(view, o.view), setting: setting || o.setting, saved: await savedSettings(ctx) }));
+};
+
+// The render next to the person's reference picture: how far off, where, and colors at points.
+exports.compare = async ({ object, points, view, setting, size, time }, ctx) => {
+  const o = await objectOf(ctx, object);
+  if (!o.picture) throw new Error(`${o.title} has no reference picture. Add one to its folder as picture.png (and "picture": "picture.png" in object.json), or make it with pyl studio new --picture.`);
+  const pts = String(points || '').trim() ? String(points).split(/\s*;\s*/).filter(Boolean).map((p) => p.split(/[\s,]+/).map(Number)) : [];
+  if (pts.some((p) => p.length !== 2 || p.some((v) => !(v >= 0 && v <= 1)))) throw new Error('--points is "x,y; x,y; …", fractions of the picture from its top left (0 to 1).');
+  const b = await base(ctx, object, o);
+  const r = await job(ctx, 'compare', Object.assign(b, { points: pts, size: Math.max(200, Math.min(1200, Math.round(size || 600))), time: +time || 0, view: viewOf(view, o.view), setting: setting || o.setting, saved: await savedSettings(ctx) }));
+  const file = `objects/${object}/shots/compare.jpg`;
+  await ctx.data.write(file, r.jpg);
+  return { picture: abs(ctx, file), shows: 'render | reference | difference (grey where they match, light where the render is brighter, dark where it is darker)', difference: r.difference, scale: 'typical difference per color channel, 0 to 255: under 8 is close, over 25 is far', worst: r.worst, points: pts.length ? r.points : undefined };
+};
+
+// Named numbers: show them, or set them by name.
+const parseValue = (v) => {
+  v = String(v).trim();
+  if (/^#[0-9a-f]{3,6}$/i.test(v)) { const h = v.slice(1).length === 3 ? v.slice(1).replace(/./g, '$&$&') : v.slice(1); const n = parseInt(h, 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255].map((x) => +x.toFixed(4)); }
+  const n = v.split(/\s*,\s*/).map(Number);
+  if (!n.length || n.some((x) => !Number.isFinite(x))) throw new Error(`“${v}” isn’t a number, a list of numbers (0.2,0.4,1) or a color (#ffeedd).`);
+  return n.length === 1 ? n[0] : n;
+};
+exports.set = async ({ object, value, reset, loop }, ctx) => {
+  const o = await objectOf(ctx, object);
+  const b = await base(ctx, object, o);
+  const known = (await job(ctx, 'check', b)).params || [];
+  o.params = reset ? {} : Object.assign({}, o.params);
+  for (const kv of value || []) {
+    const m = /^\s*([A-Za-z_]\w*)\s*=\s*(.+)$/.exec(String(kv));
+    if (!m) throw new Error(`“${kv}” isn’t name=value.`);
+    if (!known.some((p) => p.name === m[1])) throw new Error(`${o.title} has no named number “${m[1]}”${known.length ? `: ${known.map((p) => p.name).join(', ')}` : ''}.`);
+    o.params[m[1]] = parseValue(m[2]);
+  }
+  if (loop != null) { if (!(loop > 0 && loop <= 60)) throw new Error('--loop is the loop’s length in seconds, up to 60.'); o.loop = +loop; }
+  o.changed = Date.now();
+  await ctx.data.write(`objects/${object}/object.json`, o);
+  ctx.emit('object.changed', { object });
+  const now = (await job(ctx, 'check', Object.assign(b, { params: o.params }))).params || [];
+  return { params: now.map((p) => ({ name: p.name, value: p.value, range: p.min != null ? [p.min, p.max] : undefined, about: p.about || undefined })), loop: b.kind === 'effect' ? o.loop || 6 : undefined };
+};
+
+// Tunes named numbers toward the reference picture and keeps the result.
+exports.fit = async ({ object, only, rounds, view, setting }, ctx) => {
+  const o = await objectOf(ctx, object);
+  if (!o.picture) throw new Error(`${o.title} has no reference picture to fit to.`);
+  const b = await base(ctx, object, o);
+  const r = await job(ctx, 'fit', Object.assign(b, { names: (only || []).map(String), rounds: +rounds || 0, view: viewOf(view, o.view), setting: setting || o.setting, saved: await savedSettings(ctx) }));
+  if (r.after < r.before) {
+    o.params = Object.assign({}, o.params, r.params); o.changed = Date.now();
+    await ctx.data.write(`objects/${object}/object.json`, o);
+    ctx.emit('object.changed', { object });
+  }
+  return { difference: { before: r.before, after: r.after }, kept: r.after < r.before ? r.params : 'nothing: no change brought it closer', tries: r.tries, next: `pyl studio compare ${object} to look. Fitting tunes numbers, not shapes: if it stops improving, the shader or model needs a different idea, not other values.` };
 };
 
 exports.materials = async (args, ctx) => (await job(ctx, 'library', {})).materials;
@@ -282,19 +402,34 @@ exports.setting = async ({ object, use }, ctx) => {
   return `${o.title} is shown under ${name}.`;
 };
 
-exports.export = async ({ object, as, size, renderer }, ctx) => {
+exports.export = async ({ object, as, size, renderer, seconds, fps, view }, ctx) => {
   const o = await objectOf(ctx, object);
   const kind = String(as || '').toLowerCase();
-  if (kind !== 'glb' && kind !== 'png') throw new Error('--as glb or --as png.');
-  const base = slug(o.title) || object;
-  if (kind === 'glb') {
-    const r = await job(ctx, 'glb', { object });
-    await ctx.data.write(`objects/${object}/export/${base}.glb`, r.glb);
-    return { file: abs(ctx, `objects/${object}/export/${base}.glb`) };
+  if (!['glb', 'png', 'mp4'].includes(kind)) throw new Error('--as png, --as mp4 or --as glb.');
+  const b = await base(ctx, object, o);
+  const fname = slug(o.title) || object;
+  if (kind === 'mp4') {
+    const secs = +seconds || (b.kind === 'effect' ? b.duration : 6), rate = Math.round(+fps || 30);
+    if (!(secs > 0 && secs <= 60)) throw new Error('--seconds is up to 60.');
+    if (![24, 25, 30, 60].includes(rate)) throw new Error('--fps 24, 25, 30 or 60.');
+    const r = await job(ctx, 'video', Object.assign(b, { duration: secs, fps: rate, size: Math.max(256, Math.min(2160, Math.round(size || 1080))), view: viewOf('', o.view), setting: o.setting, saved: await savedSettings(ctx), renderer: rendererOf(renderer) }));
+    await ctx.data.write(`objects/${object}/export/${fname}.mp4`, r.mp4);
+    return { file: abs(ctx, `objects/${object}/export/${fname}.mp4`), seconds: r.seconds, frames: r.frames, size: r.size, shows: b.kind === 'effect' ? 'the effect through its loop' : 'the object turning once' };
   }
-  const r = await job(ctx, 'render', { object, view: viewOf('', o.view), setting: o.setting, saved: await savedSettings(ctx), size: Math.max(512, Math.min(4096, Math.round(size || 2048))), png: true, renderer: rendererOf(renderer) });
-  await ctx.data.write(`objects/${object}/export/${base}.png`, r.png);
-  return { file: abs(ctx, `objects/${object}/export/${base}.png`) };
+  if (b.kind === 'effect' && kind === 'glb') throw new Error('An effect is a picture, not a 3D model: --as png or --as mp4.');
+  if (kind === 'png' && b.kind === 'effect') {
+    const r = await job(ctx, 'render', Object.assign(b, { size: Math.max(512, Math.min(4096, Math.round(size || 2048))), png: true }));
+    await ctx.data.write(`objects/${object}/export/${fname}.png`, r.png);
+    return { file: abs(ctx, `objects/${object}/export/${fname}.png`) };
+  }
+  if (kind === 'glb') {
+    const r = await job(ctx, 'glb', b);
+    await ctx.data.write(`objects/${object}/export/${fname}.glb`, r.glb);
+    return { file: abs(ctx, `objects/${object}/export/${fname}.glb`) };
+  }
+  const r = await job(ctx, 'render', Object.assign(b, { view: viewOf(view, o.view), setting: o.setting, saved: await savedSettings(ctx), size: Math.max(512, Math.min(4096, Math.round(size || 2048))), png: true, renderer: rendererOf(renderer) }));
+  await ctx.data.write(`objects/${object}/export/${fname}.png`, r.png);
+  return { file: abs(ctx, `objects/${object}/export/${fname}.png`) };
 };
 
 exports.remove = async ({ object }, ctx) => {

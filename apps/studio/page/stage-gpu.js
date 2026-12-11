@@ -1,12 +1,12 @@
 // The same stage drawn with WebGPU, for pictures (pyl studio render --renderer webgpu). The scene,
-// turntable, framing and Settings match stage.js; the effects are WebGPU's own: light bouncing
-// between surfaces (SSGI: color bleed and soft occlusion), bloom from what glows, depth of field,
-// and many frames blended together for clean edges (TRAA).
+// turntable, framing and Settings match stage.js; the effects are WebGPU's own: soft occlusion
+// where surfaces meet (SSGI), bloom from what glows, depth of field, and many frames blended
+// together for clean edges (TRAA).
 import * as THREE from './three/three.webgpu.js';
 import {
   Fn, Loop, uniform, uniformArray, float, int, vec2, vec3, vec4, mix, smoothstep, max, dot, sqrt, exp, length, sin, fract, floor, atan, step, abs,
   screenUV, positionWorld, positionLocal, positionView, normalWorld, texture, sRGBTransferEOTF, materialColor, materialEmissive, diffuseColor,
-  pass, mrt, output, emissive, normalView, packNormalToRGB, unpackRGBToNormal, velocity, sample, renderOutput, reflector,
+  pass, mrt, output, emissive, normalView, packNormalToRGB, unpackRGBToNormal, velocity, sample, renderOutput, reflector, vertexColor,
 } from './three/three.tsl.js';
 import { ssgi } from './three/addons/tsl/display/SSGINode.js';
 import { traa } from './three/addons/tsl/display/TRAANode.js';
@@ -239,7 +239,7 @@ export class GpuStage {
     let spill = null;
     if (sp && sp.local.length) {
       const n = sp.local.length;
-      spill = { P: uniformArray(sp.u.uSpillP.value, 'vec4'), n, R: uniform(sp.u.uSpillR.value), I: uniform(W.spill ?? 1), C: uniform(sp.u.uSpillC.value) };
+      spill = { P: uniformArray(sp.u.uSpillP.value, 'vec4'), n, R: uniform(sp.u.uSpillR.value), I: uniform(W.spill ?? 1), C: uniform(sp.u.uSpillC.value), Col: uniformArray(sp.u.uSpillCol.value, 'vec3') };
     }
     const triM = g.userData.triM ? uniform(g.userData.triM.value) : null;
     const convert = (m) => {
@@ -265,17 +265,21 @@ export class GpuStage {
           return materialColor.mul(sRGBTransferEOTF(t).rgb);
         })();
       }
-      if (spill && !m.userData.glow && !m.transmission) {
+      // A glowing piece with its own colors glows in them.
+      if (m.userData.glow && m.vertexColors) nm.emissiveNode = materialEmissive.mul(vertexColor().rgb);
+      if (spill && !m.userData.glow) {
+        const k = m.transmission > 0 ? 0.35 : 1; // glass catches glow more faintly
         nm.emissiveNode = Fn(() => {
-          const acc = float(0).toVar();
+          const acc = float(0).toVar(), tint = vec3(0).toVar();
           Loop(spill.n, ({ i }) => {
             const p = spill.P.element(i);
             const L = p.xyz.sub(positionWorld), d = length(L);
             const f = max(0, float(1).sub(d.div(spill.R.mul(sqrt(p.w))))).toVar();
             f.mulAssign(f);
-            acc.addAssign(f.mul(p.w).mul(max(0, dot(normalWorld, L.div(max(d, 1e-4)))).mul(0.7).add(0.3)));
+            const a = f.mul(p.w).mul(max(0, dot(normalWorld, L.div(max(d, 1e-4)))).mul(0.7).add(0.3));
+            acc.addAssign(a); tint.addAssign(spill.Col.element(i).mul(a));
           });
-          return materialEmissive.add(diffuseColor.rgb.mul(spill.C).mul(spill.I).mul(float(1).sub(exp(acc.negate()))));
+          return materialEmissive.add(diffuseColor.rgb.mul(tint.div(max(acc, 1e-4))).mul(spill.C).mul(spill.I).mul(k).mul(float(1).sub(exp(acc.negate()))));
         })();
       }
       done.set(m, nm);

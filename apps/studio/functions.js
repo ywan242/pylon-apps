@@ -82,11 +82,18 @@ Units: 1 = one stud (8 mm). Brick methods take y in plates (a plate 0.4, a brick
     k.branch(cx, y, cz, angle, len, w, droop, color, o) → tip   k.leaf(…) → tip
     k.sphere(x, y, z, r, color)  k.cylinder(x, y, z, r, hPlates, color, { rTop })  k.cone
     k.bauble  k.bulb(x, y, z, angle, color)  k.candyCane  k.snowflake  k.bow  k.star(x, y, z, r, depth, color, { angle, spill })
-    k.glowAt(x, y, z, weight)   lights what's near (bulbs and stars do this already)
-  Shapes (plain units, y too): k.roundBox(x, y, z, w, h, d, radius, color, o)  (bottom centre)
+    k.glowAt(x, y, z, weight, color)   lights what's near (bulbs and stars do this already)
+  Shapes (plain units, y too; use these, not the brick ones, outside brick models):
+    k.ball(x, y, z, r, color)   centre    k.rod(x, y, z, r, h, color, { rTop })   bottom centre
+    k.roundBox(x, y, z, w, h, d, radius, color, o)  (bottom centre)
     k.lathe(x, y, z, [[r, y], …], color)   turned around y: cups, vases, bottles, lamps
-    k.tube([[x, y, z], …], r, color, { closed })   handles, cables, rails
-    k.mesh(geometry, color, o)   any THREE geometry, already placed
+    k.tube([[x, y, z], …], r, color, { closed, colors })   handles, cables, rails, neon
+    k.ribbon([[x, y, z], …], width, color, { closed, twist, colors })   a flat band, both sides
+    k.mesh(geometry, color, o)   any THREE geometry, already placed; a 'color' attribute colors
+      it, glow included; o.sides: 2 for thin surfaces seen from both sides
+  colors: ['#ff4fa8', '#4a86ff', …] fades along a tube or ribbon (round the loop when closed).
+  A glowing tube or ribbon lights what's near it in its own colors; spill: n sets how far and how
+  strongly (0 turns it off; 1.5 or so reaches the inside of a glass shell around it).
   Colors: names (red, white, gold, darkGreen, transYellow, …), '#rrggbb' or 0xrrggbb. With
   color null, the material's own color is used.
   Per piece, o.material overrides the part's material; o.glow makes it glow.
@@ -130,6 +137,7 @@ WHAT THE PROTOTYPE TAUGHT
 - Less gloss reads as more color: strong clear coats reflect the studio and turn colors pastel.
 - Many glowing parts merge into haze: dim them (glow: 0.4) rather than adding light.
 - Glass bends only solid things behind it; on a plain background it looks like white plastic.
+  Something glowing inside glass makes it read as glass: the glass catches the glow's colors.
 - Metals need something to reflect: Studio white suits them less than Dark studio.
 - Check from every side, close up too: --sheet, --view close.
 - For the final picture, --renderer webgpu gives softer contact shading and cleaner edges; it's

@@ -17,6 +17,7 @@ export const COLORS = {
 };
 const P = 0.4, STUD_R = 0.3, STUD_H = 0.17;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const WARM = 0xffb85c; // the light bulbs and stars spill unless told otherwise
 
 const studGeo = mergeGeometries([
   new THREE.CylinderGeometry(STUD_R, STUD_R, STUD_H * 0.8, 24, 1, true).translate(0, -STUD_H * 0.1, 0).toNonIndexed(),
@@ -28,7 +29,7 @@ export function makeKit(o = {}) {
   const fileUrl = o.file || ((p) => p);
   const parts = new Map();      // name → { name, material, color, o, inst: Map, meshes: [] }
   const geos = new Map();
-  const spills = [];            // [position, weight]: glowing things that light what's near them
+  const spills = [];            // [position, weight, color]: glowing things that light what's near them
   const problems = [];
   let cur = null;
   const col = (c) => (c == null ? null : typeof c === 'string' ? (COLORS[c] ?? new THREE.Color(c).getHex()) : c);
@@ -44,6 +45,7 @@ export function makeKit(o = {}) {
     for (const k of ['roughness', 'metalness', 'clearcoat', 'transmission', 'thickness', 'ior', 'sheen', 'anisotropy', 'opacity']) { const v = o[k] ?? p.o[k]; if (typeof v === 'number') adj[k] = v; }
     const glow = o.glow ?? p.o.glow;
     if (glow != null) adj.glow = glow;
+    if ((o.sides ?? p.o.sides) === 2) adj.double = true;
     // A picture on the surface: texture (a file in the object's folder), tile (its size in studs),
     // wrap 'uv' to follow the shape's own UVs (a label around a mug) with repeat [u, v].
     const tex = o.texture ?? p.o.texture;
@@ -67,6 +69,34 @@ export function makeKit(o = {}) {
   };
   const trs = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1));
   const merged = (list) => mergeGeometries(list.map((p) => (p.index ? p.toNonIndexed() : p)));
+  // A color partway (t, 0–1) along a list of colors spaced evenly; closed loops come back round.
+  const along = (colors, t, closed) => {
+    const cs = colors.map((c) => new THREE.Color(col(c)));
+    if (cs.length === 1) return cs[0];
+    const n = closed ? cs.length : cs.length - 1, x = Math.min(0.99999, Math.max(0, t)) * n, i = Math.floor(x);
+    return cs[i % cs.length].clone().lerp(cs[(i + 1) % cs.length], x - i);
+  };
+  // Color a geometry along its length (its uv.x runs 0–1 from start to end).
+  const paint = (g, colors, closed) => {
+    const uv = g.attributes.uv, c = new Float32Array(uv.count * 3);
+    for (let i = 0; i < uv.count; i++) { const k = along(colors, uv.getX(i), closed); c.set([k.r, k.g, k.b], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  };
+  // Is a piece with these options glowing (its own glow, its part's, or the light material)?
+  const glowing = (o) => {
+    const p = part(), name = o.material || (o.glow ? 'light' : p.material);
+    return !!(o.glow ?? p.o.glow ?? (name && MATERIALS[name] && MATERIALS[name].glow));
+  };
+  // A glowing line lights what's near it, in its own colors: a spill every stud or so.
+  const spillAlong = (curve, color, o, closed) => {
+    if (!glowing(o) || o.spill === 0) return;
+    const n = Math.max(2, Math.min(32, Math.round(curve.getLength())));
+    for (let i = 0; i < n; i++) {
+      const t = closed ? i / n : i / (n - 1);
+      const c = o.colors ? along(o.colors, t, closed) : new THREE.Color(col(color) ?? col(part().color) ?? WARM);
+      spills.push([curve.getPointAt(t), (o.spill ?? 0.5), c]);
+    }
+  };
 
   const kit = {
     COLORS, THREE,
@@ -137,7 +167,7 @@ export function makeKit(o = {}) {
       const m = trs(x, y * P, z, 0, -angle, -Math.PI / 2 + 0.6);
       put('socket', () => new THREE.CylinderGeometry(0.13, 0.13, 0.18, 16).translate(0, 0.09, 0), 'darkGreen', m, { material: 'plastic/brick' });
       put('bulb', () => new THREE.SphereGeometry(0.2, 20, 14).scale(1, 1.4, 1).translate(0, 0.42, 0), color, m, Object.assign({ material: 'light', glow: o.glow ?? 1 }, o));
-      spills.push([V(0, 0.42, 0).applyMatrix4(m), o.spill ?? 1]);
+      spills.push([V(0, 0.42, 0).applyMatrix4(m), o.spill ?? 1, new THREE.Color(WARM)]);
     },
     candyCane(x, y, z, h, angle = 0, o = {}) {
       const r = h * 0.22, pts = [];
@@ -178,10 +208,10 @@ export function makeKit(o = {}) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
       g.applyMatrix4(trs(x, y * P, z, 0, -(o.angle || 0), 0));
       add(g, color, o);
-      if (o.spill) spills.push([V(x, y * P, z), o.spill]);
+      if (o.spill) spills.push([V(x, y * P, z), o.spill, new THREE.Color(WARM)]);
     },
-    // A point that lights what's near it (warm spill); weight scales its reach and strength.
-    glowAt(x, y, z, w = 1) { spills.push([V(x, y * P, z), w]); },
+    // A point that lights what's near it (warm unless given a color); weight scales its reach and strength.
+    glowAt(x, y, z, w = 1, color) { spills.push([V(x, y * P, z), w, new THREE.Color(col(color) ?? WARM)]); },
 
     // ---- Shapes (plain units, y too) ----
     // A box with rounded edges, bottom centre at (x, y, z).
@@ -194,12 +224,41 @@ export function makeKit(o = {}) {
       const g = new THREE.LatheGeometry(points.map(([r, yy]) => new THREE.Vector2(Math.max(0, r), yy)), o.segments || 96);
       g.translate(x, y, z); add(g, color, o);
     },
-    // A tube along points [[x, y, z], …] with radius r.
+    // A ball, centre (x, y, z), radius r. o.sy squashes it.
+    ball(x, y, z, r, color, o = {}) { kit.sphere(x, y / P, z, r, color, o); },
+    // A rod standing on (x, y, z), radius r, height h; o.rTop tapers it (0: a cone).
+    rod(x, y, z, r, h, color, o = {}) { kit.cylinder(x, y / P, z, r, h / P, color, o); },
+    // A tube along points [[x, y, z], …] with radius r. o.colors: a gradient along it.
     tube(points, r, color, o = {}) {
-      const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => V(...p)), !!o.closed), o.segments || 96, r, 16, !!o.closed);
-      add(g, color, o);
+      const closed = !!o.closed, curve = new THREE.CatmullRomCurve3(points.map((p) => V(...p)), closed);
+      const g = new THREE.TubeGeometry(curve, o.segments || Math.max(96, points.length * 4), r, 16, closed);
+      if (o.colors) paint(g, o.colors, closed);
+      add(g, o.colors ? 0xffffff : color, o);
+      spillAlong(curve, color, o, closed);
     },
-    // Any three.js geometry, already placed.
+    // A flat band along points, width wide, seen from both sides. o.twist: half-turns along it;
+    // o.colors: a gradient along it; o.closed joins the ends.
+    ribbon(points, width, color, o = {}) {
+      const closed = !!o.closed, curve = new THREE.CatmullRomCurve3(points.map((p) => V(...p)), closed);
+      const n = o.segments || Math.max(200, points.length * 6), fr = curve.computeFrenetFrames(n, closed);
+      const pos = [], uv = [], idx = [], tw = (o.twist || 0) * Math.PI;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, p = curve.getPointAt(t), a = tw * t + (o.angle || 0);
+        const N = fr.normals[i], B = fr.binormals[i];
+        const side = N.clone().multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a)).multiplyScalar(width / 2);
+        for (const s of [1, -1]) { const q = p.clone().addScaledVector(side, s); pos.push(q.x, q.y, q.z); uv.push(t, s > 0 ? 1 : 0); }
+        if (i < n) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx); g.computeVertexNormals();
+      if (o.colors) paint(g, o.colors, closed);
+      add(g, o.colors ? 0xffffff : color, Object.assign({ sides: 2 }, o));
+      spillAlong(curve, color, o, closed);
+    },
+    // Any three.js geometry, already placed. A 'color' attribute colors it (and its glow);
+    // o.sides: 2 shows both sides of thin surfaces.
     mesh(geometry, color, o = {}) { add(geometry, color, o); },
 
     build() {
@@ -253,19 +312,25 @@ export function makeKit(o = {}) {
         }
         for (const [g, mat] of p.meshes) {
           const m = new THREE.Mesh(g, matOf(mat));
-          if (JSON.parse(mat)[2].vertexColors || g.attributes.color) { m.material = m.material.clone(); m.material.vertexColors = true; m.material.color.set(0xffffff); }
+          if (JSON.parse(mat)[2].vertexColors || g.attributes.color) {
+            const base = m.material; m.material = base.clone(); m.material.vertexColors = true; m.material.color.set(0xffffff);
+            if (base.userData.tri) m.material.userData.tri = base.userData.tri;
+            if (m.material.userData.glow) lights.push(m.material); // the Setting sets its glow too
+          }
           m.castShadow = m.receiveShadow = true; m.userData.part = p.name; pg.add(m);
         }
         if (pg.children.length) group.add(pg);
       }
       // Spill: a cheap warm light from glowing things onto the surfaces near and facing them.
       const N = 128, u = { uSpillP: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uSpillN: { value: Math.min(N, spills.length) },
-        uSpillR: { value: 2.4 }, uSpillI: { value: 1 }, uSpillC: { value: new THREE.Color(0xffb85c) } };
+        uSpillCol: { value: Array.from({ length: N }, (_, i) => { const c = (spills[i] && spills[i][2]) || new THREE.Color(WARM); return new THREE.Vector3(c.r, c.g, c.b); }) },
+        uSpillR: { value: 2.4 }, uSpillI: { value: 1 }, uSpillC: { value: new THREE.Color(0xffffff) } };
       const all = new Set();
       group.traverse((o) => { if (o.isMesh) all.add(o.material); });
       for (const m of all) {
-        const spill = !m.userData.glow && !m.transmission, tri = m.userData.tri;
-        if (!spill && !tri) continue;
+        // Glass catches glow more faintly (it's mostly the light passing through).
+        const spill = !m.userData.glow, tri = m.userData.tri, glass = m.transmission > 0, vcGlow = !!(m.userData.glow && m.vertexColors);
+        if (!spill && !tri && !vcGlow) continue;
         m.onBeforeCompile = (sh) => {
           if (tri) {
             // The picture projected from three sides in model space, blended by the surface's
@@ -286,19 +351,27 @@ uniform sampler2D uTri; uniform float uTile; varying vec3 vTriP; varying vec3 vT
   vec4 t = tx * w.x + ty * w.y + tz * w.z;
   diffuseColor.rgb *= sRGBTransferEOTF(t).rgb; }`);
           }
+          if (vcGlow) {
+            // A glowing piece with its own colors glows in them.
+            sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+#ifdef USE_COLOR
+  totalEmissiveRadiance *= vColor.rgb;
+#endif`);
+          }
           if (spill) {
             Object.assign(sh.uniforms, u);
             sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec4 uSpillP[${N}]; uniform int uSpillN; uniform float uSpillR, uSpillI; uniform vec3 uSpillC;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{ vec3 sp = -vViewPosition; float acc = 0.0;
+uniform vec4 uSpillP[${N}]; uniform vec3 uSpillCol[${N}]; uniform int uSpillN; uniform float uSpillR, uSpillI; uniform vec3 uSpillC;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ vec3 sp = -vViewPosition; float acc = 0.0; vec3 tint = vec3(0.0);
   for (int i = 0; i < ${N}; i++) { if (i >= uSpillN) break;
     vec3 L = (viewMatrix * vec4(uSpillP[i].xyz, 1.0)).xyz - sp; float d = length(L);
     float f = max(0.0, 1.0 - d / (uSpillR * sqrt(uSpillP[i].w))); f *= f;
-    acc += f * uSpillP[i].w * (0.3 + 0.7 * max(0.0, dot(normal, L / max(d, 1e-4)))); }
-  totalEmissiveRadiance += diffuseColor.rgb * uSpillC * uSpillI * (1.0 - exp(-acc)); }`);
+    float a = f * uSpillP[i].w * (0.3 + 0.7 * max(0.0, dot(normal, L / max(d, 1e-4))));
+    acc += a; tint += a * uSpillCol[i]; }
+  totalEmissiveRadiance += ${glass ? '0.35 * ' : ''}diffuseColor.rgb * (tint / max(acc, 1e-4)) * uSpillC * uSpillI * (1.0 - exp(-acc)); }`);
           }
         };
-        m.customProgramCacheKey = () => (spill ? 'spill' + N : '') + (tri ? 'tri' : '');
+        m.customProgramCacheKey = () => (spill ? 'spill' + N + (glass ? 'g' : '') : '') + (tri ? 'tri' : '') + (vcGlow ? 'vc' : '');
       }
       group.userData.spill = { u, local: spills.slice(0, N), radius: 2.4 };
       group.userData.lights = lights;

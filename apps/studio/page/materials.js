@@ -59,6 +59,7 @@ export function makeMaterial(name, color, o = {}) {
   if (M.wood && !o.texture) { p.map = woodTexture(M.wood); p.color = new THREE.Color(color == null ? '#ffffff' : color).lerp(new THREE.Color('#ffffff'), 0.4); }
   if (p.sheen) p.sheenColor = c.clone().lerp(new THREE.Color('#ffffff'), 0.3);
   if (typeof o.opacity === 'number' && o.opacity < 1) p.transparent = true;
+  if (o.double) p.side = THREE.DoubleSide;
   const m = new THREE.MeshPhysicalMaterial(p);
   m.userData.material = name;
   const glow = o.glow != null ? (o.glow === true ? 1 : Number(o.glow) || 0) : M.glow || 0;

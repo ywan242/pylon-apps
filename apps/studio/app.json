@@ -62,14 +62,16 @@
       "does": "read"
     },
     "compare": {
-      "about": "the render next to the reference picture: how far off it is, the most-off regions (brighter, darker, bluer…), and both colors at --points \"x,y; x,y\" (fractions from the top left). Saves render | reference | difference",
+      "about": "the render next to the reference picture: how far off it is, the most-off regions (brighter, darker, bluer…), and both colors at --points \"x,y; x,y\" or --grid \"x0,y0,x1,y1,nx,ny\" (fractions from the top left); --crop \"x0,y0,x1,y1\" compares that part at full size. Saves render | reference | difference. Before anything is made, it reads the reference alone",
       "args": {
         "object": "text",
         "points": "text?",
         "view": "text?",
         "setting": "text?",
         "size": "number?",
-        "time": "number?"
+        "time": "number?",
+        "grid": "text?",
+        "crop": "text?"
       },
       "does": "read"
     },
@@ -84,13 +86,14 @@
       "does": "change"
     },
     "fit": {
-      "about": "tune the named numbers that have a range toward the reference picture (or just --only <name>), and keep what brings it closer",
+      "about": "tune the named numbers that have a range toward the reference picture (or just --only <name>, or all but --skip <name>), one at a time, and keep what brings it closer",
       "args": {
         "object": "text",
         "only": "list?",
         "rounds": "number?",
         "view": "text?",
-        "setting": "text?"
+        "setting": "text?",
+        "skip": "list?"
       },
       "does": "change"
     },

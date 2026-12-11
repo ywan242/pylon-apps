@@ -35,7 +35,7 @@ function viewOf(v, own) {
 // (effect.glsl), with its named numbers and reference picture.
 async function base(ctx, id, o) {
   const files = await ctx.data.list(`objects/${id}`);
-  return { object: id, kind: files.includes('effect.glsl') && !files.includes('model.js') ? 'effect' : 'model', params: o.params || {}, picture: o.picture || '', duration: o.loop || 6 };
+  return { object: id, kind: files.includes('effect.glsl') && !files.includes('model.js') ? 'effect' : 'model', empty: !files.includes('effect.glsl') && !files.includes('model.js'), params: o.params || {}, picture: o.picture || '', duration: o.loop || 6 };
 }
 async function job(ctx, name, args) {
   const r = await ctx.page.run(name, args);
@@ -90,21 +90,27 @@ pyl studio compare <id> saves render | reference | difference and says how far o
 is close, over 25 is far), which regions are most off and how (brighter, darker, bluer), and with
 --points "0.4,0.35; 0.12,0.5" both pictures' colors at those spots. Work like this:
 - Measure the reference before writing anything: where things sit, how wide, how bright, which
-  colors, at a dozen points. Build to those numbers, not to your memory of the picture.
+  colors. Before anything is made, compare reads the reference alone: --points "0.4,0.35; …", or
+  --grid "0.1,0.3,0.9,0.3,17,1" for a row of 17 points (good for finding edges). Build to those
+  numbers, not to your memory of the picture.
 - Line up the framing first (the object's position and size): everything else compares wrong
   until it matches. For a model: --view "az,el,dist"; for an effect: its own coordinates.
-- Then the biggest region the comparison names; then the next.
+- Then the biggest region the comparison names; then the next. To judge a thin line or a sharp
+  edge, --crop "0.3,0.25,0.7,0.45" compares just that part at the reference's full size.
 - Name the numbers you tune (NAMED NUMBERS); pyl studio fit <id> tunes the ones with a range
   toward the picture and keeps what helps. It finds values, not ideas: when it stops improving,
-  the shape is wrong, so change the shader or model. Thin lines score badly when a pixel off, so
-  judge edges and fringes by eye and by --points, not by the overall number.
+  the shape is wrong, so change the shader or model. It moves one number at a time, so numbers
+  that only work together (a curve's height and where it peaks) are yours to set. Thin lines
+  score badly when a pixel off, and fit will dim or blur them: leave those out (--skip rim, or
+  write them without a [min, max]) and judge them by eye and by --points.
 
 NAMED NUMBERS
 Numbers worth tuning get a name, a default and a range. In a model:
   const glow = k.param('glow', 1.2, [0, 3], 'how bright the loop glows');
 In an effect, a uniform with a comment (EFFECTS). pyl studio set <id> lists them;
 pyl studio set <id> --value glow=0.9 --value tint=#ffeedd sets them (kept in object.json);
---reset goes back to the defaults.
+--reset goes back to the defaults. Values kept by set or fit win over the defaults in the file:
+after changing a default, --reset, or your change won't show.
 
 EFFECTS (effect.glsl)
 A shader in Shadertoy's shape, drawn for every pixel:
@@ -230,6 +236,7 @@ exports.show = async ({ object }, ctx) => {
     picture: o.picture ? abs(ctx, `objects/${object}/${o.picture}`) : '',
     shots: shots.map((n) => abs(ctx, `objects/${object}/shots/${n}`)),
     notes: files.includes('notes.md') ? abs(ctx, `objects/${object}/notes.md`) : '',
+    setting: files.includes('effect.glsl') && !files.includes('model.js') ? undefined : o.setting, // Settings light models; an effect draws its own
   });
 };
 
@@ -317,16 +324,41 @@ exports.measure = async ({ object, region, without, view, setting }, ctx) => {
 };
 
 // The render next to the person's reference picture: how far off, where, and colors at points.
-exports.compare = async ({ object, points, view, setting, size, time }, ctx) => {
+// "x,y; x,y" → [[x,y], …], saying which one is wrong.
+const pointsOf = (points, grid) => {
+  const out = [];
+  for (const part of String(points || '').split(';').map((t) => t.trim()).filter(Boolean)) {
+    const p = part.split(/[\s,]+/).map(Number);
+    if (p.length !== 2 || p.some((v) => !(v >= 0 && v <= 1))) throw new Error(`--points: “${part}” isn’t a point. Each is x,y in fractions of the picture from its top left (0 to 1), separated by ;`);
+    out.push(p);
+  }
+  if (grid) {
+    const g = String(grid).split(/[\s,]+/).map(Number);
+    if (g.length !== 6 || g.slice(0, 4).some((v) => !(v >= 0 && v <= 1)) || !(g[4] >= 1 && g[5] >= 1) || g[4] * g[5] > 400) throw new Error('--grid is "x0,y0,x1,y1,nx,ny": a box in fractions (0 to 1) and how many points across and down (up to 400 in all).');
+    const [x0, y0, x1, y1, nx, ny] = g;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out.push([+(x0 + (nx > 1 ? ((x1 - x0) * i) / (nx - 1) : 0)).toFixed(4), +(y0 + (ny > 1 ? ((y1 - y0) * j) / (ny - 1) : 0)).toFixed(4)]);
+  }
+  return out;
+};
+exports.compare = async ({ object, points, grid, crop, view, setting, size, time }, ctx) => {
   const o = await objectOf(ctx, object);
   if (!o.picture) throw new Error(`${o.title} has no reference picture. Add one to its folder as picture.png (and "picture": "picture.png" in object.json), or make it with pyl studio new --picture.`);
-  const pts = String(points || '').trim() ? String(points).split(/\s*;\s*/).filter(Boolean).map((p) => p.split(/[\s,]+/).map(Number)) : [];
-  if (pts.some((p) => p.length !== 2 || p.some((v) => !(v >= 0 && v <= 1)))) throw new Error('--points is "x,y; x,y; …", fractions of the picture from its top left (0 to 1).');
+  const pts = pointsOf(points, grid);
+  let box = null;
+  if (crop) {
+    box = String(crop).split(/[\s,]+/).map(Number);
+    if (box.length !== 4 || box.some((v) => !(v >= 0 && v <= 1)) || box[2] <= box[0] || box[3] <= box[1]) throw new Error('--crop is "x0,y0,x1,y1", fractions of the picture from its top left (0 to 1).');
+  }
   const b = await base(ctx, object, o);
-  const r = await job(ctx, 'compare', Object.assign(b, { points: pts, size: Math.max(200, Math.min(1200, Math.round(size || 600))), time: +time || 0, view: viewOf(view, o.view), setting: setting || o.setting, saved: await savedSettings(ctx) }));
-  const file = `objects/${object}/shots/compare.jpg`;
+  if (b.empty) {
+    if (!pts.length) throw new Error(`Nothing is made yet, so there's only the reference to read: give --points or --grid to get its colors.`);
+    const r = await job(ctx, 'compare', Object.assign(b, { points: pts, referenceOnly: true }));
+    return { reference: abs(ctx, `objects/${object}/${o.picture}`), size: r.size, points: r.points };
+  }
+  const r = await job(ctx, 'compare', Object.assign(b, { points: pts, crop: box, size: Math.max(200, Math.min(1200, Math.round(size || 600))), time: +time || 0, view: viewOf(view, o.view), setting: setting || o.setting, saved: await savedSettings(ctx) }));
+  const file = `objects/${object}/shots/compare${box ? '-crop' : ''}.jpg`;
   await ctx.data.write(file, r.jpg);
-  return { picture: abs(ctx, file), shows: 'render | reference | difference (grey where they match, light where the render is brighter, dark where it is darker)', difference: r.difference, scale: 'typical difference per color channel, 0 to 255: under 8 is close, over 25 is far', worst: r.worst, points: pts.length ? r.points : undefined };
+  return { picture: abs(ctx, file), shows: `render | reference | difference${box ? `, of ${box.join(',')} at the reference's full size` : ''} (grey where they match, light where the render is brighter, dark where it is darker)`, difference: r.difference, scale: 'typical difference per color channel, 0 to 255: under 8 is close, over 25 is far', worst: r.worst, points: pts.length ? r.points : undefined };
 };
 
 // Named numbers: show them, or set them by name.
@@ -345,6 +377,7 @@ exports.set = async ({ object, value, reset, loop }, ctx) => {
   for (const kv of value || []) {
     const m = /^\s*([A-Za-z_]\w*)\s*=\s*(.+)$/.exec(String(kv));
     if (!m) throw new Error(`“${kv}” isn’t name=value.`);
+    if (/\s\w+\s*=/.test(m[2])) throw new Error(`“${kv}”: one name=value per --value, like --value a=1 --value b=2.`);
     if (!known.some((p) => p.name === m[1])) throw new Error(`${o.title} has no named number “${m[1]}”${known.length ? `: ${known.map((p) => p.name).join(', ')}` : ''}.`);
     o.params[m[1]] = parseValue(m[2]);
   }
@@ -357,17 +390,17 @@ exports.set = async ({ object, value, reset, loop }, ctx) => {
 };
 
 // Tunes named numbers toward the reference picture and keeps the result.
-exports.fit = async ({ object, only, rounds, view, setting }, ctx) => {
+exports.fit = async ({ object, only, skip, rounds, view, setting }, ctx) => {
   const o = await objectOf(ctx, object);
   if (!o.picture) throw new Error(`${o.title} has no reference picture to fit to.`);
   const b = await base(ctx, object, o);
-  const r = await job(ctx, 'fit', Object.assign(b, { names: (only || []).map(String), rounds: +rounds || 0, view: viewOf(view, o.view), setting: setting || o.setting, saved: await savedSettings(ctx) }));
+  const r = await job(ctx, 'fit', Object.assign(b, { names: (only || []).map(String), skip: (skip || []).map(String), rounds: +rounds || 0, view: viewOf(view, o.view), setting: setting || o.setting, saved: await savedSettings(ctx) }));
   if (r.after < r.before) {
     o.params = Object.assign({}, o.params, r.params); o.changed = Date.now();
     await ctx.data.write(`objects/${object}/object.json`, o);
     ctx.emit('object.changed', { object });
   }
-  return { difference: { before: r.before, after: r.after }, kept: r.after < r.before ? r.params : 'nothing: no change brought it closer', tries: r.tries, next: `pyl studio compare ${object} to look. Fitting tunes numbers, not shapes: if it stops improving, the shader or model needs a different idea, not other values.` };
+  return { difference: { before: r.before, after: r.after }, kept: r.after < r.before ? r.params : 'nothing: no change brought it closer', tries: r.tries, next: `pyl studio compare ${object} to look. Fitting tunes numbers one at a time, not shapes: if it stops improving, the shader or model needs a different idea, not other values. Kept values override the defaults in the file (pyl studio set ${object} --reset to drop them).` };
 };
 
 exports.materials = async (args, ctx) => (await job(ctx, 'library', {})).materials;
@@ -414,7 +447,7 @@ exports.export = async ({ object, as, size, renderer, seconds, fps, view }, ctx)
     if (![24, 25, 30, 60].includes(rate)) throw new Error('--fps 24, 25, 30 or 60.');
     const r = await job(ctx, 'video', Object.assign(b, { duration: secs, fps: rate, size: Math.max(256, Math.min(2160, Math.round(size || 1080))), view: viewOf('', o.view), setting: o.setting, saved: await savedSettings(ctx), renderer: rendererOf(renderer) }));
     await ctx.data.write(`objects/${object}/export/${fname}.mp4`, r.mp4);
-    return { file: abs(ctx, `objects/${object}/export/${fname}.mp4`), seconds: r.seconds, frames: r.frames, size: r.size, shows: b.kind === 'effect' ? 'the effect through its loop' : 'the object turning once' };
+    return { file: abs(ctx, `objects/${object}/export/${fname}.mp4`), seconds: r.seconds, frames: r.frames, size: r.size, shows: b.kind === 'effect' ? 'the effect through its loop' : 'the object turning once', check: b.kind === 'effect' ? `pyl studio render ${object} --sheet shows twelve of its frames.` : undefined };
   }
   if (b.kind === 'effect' && kind === 'glb') throw new Error('An effect is a picture, not a 3D model: --as png or --as mp4.');
   if (kind === 'png' && b.kind === 'effect') {

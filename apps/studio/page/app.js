@@ -193,9 +193,25 @@ pylon.jobs.on('library', async () => ({
 pylon.jobs.on('compare', async (a) => {
   if (!a.picture) throw new Error('It has no reference picture: give one with pyl studio new --picture, or add picture.png to its folder.');
   const ref = await loadImage(pylon.data(`objects/${a.object}/${a.picture}`));
-  const [w, h] = await frameOf(a, a.size || 600);
-  const mine = await picture(a, w, h);
-  const A = pixels(mine, w, h), B = pixels(ref, w, h);
+  const at = (D, w, h, fx, fy) => { const x = Math.min(w - 1, Math.max(0, Math.round(fx * (w - 1)))), y = Math.min(h - 1, Math.max(0, Math.round(fy * (h - 1)))), i = (y * w + x) * 4; return hexOf(D[i], D[i + 1], D[i + 2]); };
+  if (a.referenceOnly) {
+    const w = ref.naturalWidth, h = ref.naturalHeight, B = pixels(ref, w, h);
+    return { size: `${w}×${h}`, points: (a.points || []).map(([fx, fy]) => ({ at: `${fx},${fy}`, reference: at(B, w, h, fx, fy) })) };
+  }
+  let mine, refPic = ref, w, h;
+  if (a.crop) {
+    // That part at the reference's own resolution: render the whole frame that big, then cut both.
+    const [W, H] = await frameOf(a, Math.min(2400, Math.max(ref.naturalWidth, ref.naturalHeight)));
+    const full = await picture(a, W, H);
+    const [x0, y0, x1, y1] = a.crop;
+    w = Math.max(8, Math.round((x1 - x0) * W)); h = Math.max(8, Math.round((y1 - y0) * H));
+    const cut = (src, sw, sh) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, x0 * sw, y0 * sh, (x1 - x0) * sw, (y1 - y0) * sh, 0, 0, w, h); return c; };
+    mine = cut(full, full.width, full.height); refPic = cut(ref, ref.naturalWidth, ref.naturalHeight);
+  } else {
+    [w, h] = await frameOf(a, a.size || 600);
+    mine = await picture(a, w, h);
+  }
+  const A = pixels(mine, w, h), B = pixels(refPic, w, h);
   // the most-off parts, on a 6×6 grid
   const cells = [], N = 6;
   for (let gy = 0; gy < N; gy++) for (let gx = 0; gx < N; gx++) {
@@ -211,12 +227,15 @@ pylon.jobs.on('compare', async (a) => {
     cells.push({ region: [gx / N, gy / N, (gx + 1) / N, (gy + 1) / N].map((v) => +v.toFixed(3)).join(','), off: +Math.sqrt(e / (n * 3)).toFixed(1), render: hexOf(...mm), reference: hexOf(...rr), how });
   }
   cells.sort((p, q) => q.off - p.off);
+  // points are fractions of the whole picture, even when cropped
+  const inCrop = (fx, fy) => (a.crop ? [(fx - a.crop[0]) / (a.crop[2] - a.crop[0]), (fy - a.crop[1]) / (a.crop[3] - a.crop[1])] : [fx, fy]);
   const points = (a.points || []).map(([fx, fy]) => {
-    const x = Math.min(w - 1, Math.max(0, Math.round(fx * w))), y = Math.min(h - 1, Math.max(0, Math.round(fy * h))), i = (y * w + x) * 4;
-    return { at: `${fx},${fy}`, render: hexOf(A[i], A[i + 1], A[i + 2]), reference: hexOf(B[i], B[i + 1], B[i + 2]) };
+    const [cx, cy] = inCrop(fx, fy);
+    if (cx < 0 || cx > 1 || cy < 0 || cy > 1) return { at: `${fx},${fy}`, outside: 'the crop' };
+    return { at: `${fx},${fy}`, render: at(A, w, h, cx, cy), reference: at(B, w, h, cx, cy) };
   });
   const c = document.createElement('canvas'); c.width = w * 3; c.height = h;
-  const x = c.getContext('2d'); x.drawImage(mine, 0, 0, w, h); x.drawImage(ref, w, 0, w, h);
+  const x = c.getContext('2d'); x.drawImage(mine, 0, 0, w, h); x.drawImage(refPic, w, 0, w, h);
   const D = x.createImageData(w, h);
   for (let i = 0; i < A.length; i += 4) { for (let j = 0; j < 3; j++) D.data[i + j] = 128 + (A[i + j] - B[i + j]) * 2; D.data[i + 3] = 255; }
   x.putImageData(D, w * 2, 0);
@@ -233,11 +252,12 @@ pylon.jobs.on('fit', async (a) => {
   let list;
   if (a.kind === 'effect') { const { st } = await effectStaged(a, w, h); list = st.params; }
   else { const g = await buildModel(a.object, a.params); list = g ? g.userData.params : []; }
-  const want = a.names && a.names.length ? a.names : null;
+  const want = a.names && a.names.length ? a.names : null, skip = a.skip || [];
   const vals = Object.assign({}, a.params);
   const knobs = [];
   for (const p of list) {
     if (want && !want.includes(p.name)) continue;
+    if (skip.includes(p.name)) continue;
     if (!want && (p.min == null || p.max == null)) continue; // unnamed ones without a range stay put
     const v = vals[p.name] ?? p.value;
     vals[p.name] = Array.isArray(v) ? v.slice() : v;
@@ -263,7 +283,10 @@ pylon.jobs.on('fit', async (a) => {
   const round = (v) => (Array.isArray(v) ? v.map((x) => +x.toFixed(4)) : +v.toFixed(4));
   const changed = {};
   for (const k of knobs) changed[k.p.name] = round(vals[k.p.name]);
-  return { before: +before.toFixed(2), after: +best.toFixed(2), tries, params: changed };
+  // Report on compare's own scale (it works small, which scores a little differently).
+  const [cw, ch] = await frameOf(a, 600), CB = pixels(ref, cw, ch);
+  const at600 = async (params) => +rms(pixels(await picture(Object.assign({}, a, { params }), cw, ch), cw, ch), CB).toFixed(2);
+  return { before: await at600(a.params), after: best < before ? await at600(vals) : await at600(a.params), tries, params: changed };
 });
 
 // A video: an effect through its loop, or a 3D object turning once.

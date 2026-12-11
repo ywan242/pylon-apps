@@ -142,7 +142,7 @@ WHAT THE PROTOTYPE TAUGHT
 - Many glowing parts merge into haze: dim them (glow: 0.4) rather than adding light.
 - Glass bends only solid things behind it; on a plain background it looks like white plastic.
   Something glowing inside glass makes it read as glass: the glass catches the glow's colors,
-  most at its rim (dispersion adds a thin color fringe there). A thin bright core in light/soft
+  most at its rim (dispersion adds a thin fringe there, blue on the left, orange on the right). A thin bright core in light/soft
   plus a wider, fainter band round the same path reads as a glowing line of light. To make it
   brightest where it faces the camera, give the part front: [x, y, z] (its centre): it then reads
   the same from every side, unlike colors fading to black, which are fixed to the shape.

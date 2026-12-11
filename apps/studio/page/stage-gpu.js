@@ -283,8 +283,8 @@ export class GpuStage {
       if (spill && !m.userData.glow) {
         // Glass catches glow mostly at its rim, where it's seen edge-on.
         const reach = m.transmission > 0 ? 2.2 : 1; // light inside glass reaches its whole edge
-        const k = m.transmission > 0 ? glassRim(abs(dot(normalView, positionView.normalize().negate())), m.dispersion || 0) : float(1);
-        nm.emissiveNode = Fn(() => {
+        const k = m.transmission > 0 ? glassRim(abs(dot(normalView, positionView.normalize().negate())), normalView.x, m.dispersion || 0) : float(1);
+        const caught = Fn(() => {
           const acc = float(0).toVar(), tint = vec3(0).toVar();
           Loop(spill.n, ({ i }) => {
             const p = spill.P.element(i);
@@ -294,8 +294,12 @@ export class GpuStage {
             const a = f.mul(p.w).mul(max(0, dot(normalWorld, L.div(max(d, 1e-4)))).mul(0.7).add(0.3));
             acc.addAssign(a); tint.addAssign(spill.Col.element(i).mul(a));
           });
-          return materialEmissive.add(diffuseColor.rgb.mul(tint.div(max(acc, 1e-4))).mul(spill.C).mul(spill.I).mul(k).mul(float(1).sub(exp(acc.negate()))));
+          return diffuseColor.rgb.mul(tint.div(max(acc, 1e-4))).mul(spill.C).mul(spill.I).mul(k).mul(float(1).sub(exp(acc.negate())));
         })();
+        // Glass adds what it catches to its final color, not its glow, so bloom (which reads the
+        // glow) leaves it out, as in WebGL, and its thin rim stays thin.
+        if (m.transmission > 0) nm.outputNode = vec4(output.rgb.add(caught), output.a);
+        else nm.emissiveNode = materialEmissive.add(caught);
       }
       done.set(m, nm);
       return nm;
@@ -393,10 +397,12 @@ export class GpuStage {
 
 // How much glass catches glow by how edge-on it's seen (as kit.js): a thin bright rim, and with
 // dispersion, thin color bands inside it (blue outermost, red innermost).
-function glassRim(ndv, disp) {
+function glassRim(ndv, side, disp) {
   const e = float(1).sub(ndv), r = sqrt(max(0, float(1).sub(ndv.mul(ndv))));
-  const band = (c) => exp(r.sub(c).mul(90).pow(2).negate());
-  return vec3(e.pow(3).mul(0.25).add(0.01)).add(vec3(e).pow(vec3(11, 12, 13.5)).mul(5)).add(vec3(band(0.955), band(0.97), band(0.985)).mul(r.pow(8)).mul(disp * 0.5));
+  const edge = exp(float(1).sub(r).mul(60).pow(2).negate());
+  const hue = mix(vec3(0.2, 0.5, 1.0), vec3(1.0, 0.45, 0.12), smoothstep(-0.3, 0.3, side));
+  const fringe = exp(r.sub(0.965).mul(85).pow(2).negate()).mul(smoothstep(0.05, 0.6, abs(side)));
+  return vec3(e.pow(3).mul(0.15).add(0.01)).add(vec3(edge.mul(1.6))).add(hue.mul(fringe).mul(disp * 1.6));
 }
 
 // Framing, views and the turntable are the same as the WebGL stage's.

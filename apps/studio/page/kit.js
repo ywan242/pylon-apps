@@ -390,12 +390,15 @@ varying vec3 vFrontP; varying vec3 vFrontC;`);
             Object.assign(sh.uniforms, u);
             sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec4 uSpillP[${N}]; uniform vec3 uSpillCol[${N}]; uniform int uSpillN; uniform float uSpillR, uSpillI; uniform vec3 uSpillC;
-// How much glass catches glow by how edge-on it's seen (ndv): a thin bright rim, and with
-// dispersion, thin color bands inside it (blue outermost, red innermost), as at a ball's edge.
-vec3 glassRim(float ndv, float disp) {
+// How much glass catches glow by how edge-on it's seen (ndv): a thin bright edge, and with
+// dispersion a thin color fringe just inside it, blue on the left and orange on the right
+// (side: how far left or right this point faces, -1 to 1).
+vec3 glassRim(float ndv, float side, float disp) {
   float e = 1.0 - ndv, r = sqrt(max(0.0, 1.0 - ndv * ndv));
-  vec3 bands = vec3(exp(-pow((r - 0.955) * 90.0, 2.0)), exp(-pow((r - 0.97) * 90.0, 2.0)), exp(-pow((r - 0.985) * 90.0, 2.0)));
-  return vec3(0.01 + 0.25 * pow(e, 3.0)) + 5.0 * pow(vec3(e), vec3(11.0, 12.0, 13.5)) + disp * 0.5 * bands * pow(r, 8.0);
+  float edge = exp(-pow((1.0 - r) * 60.0, 2.0));
+  vec3 hue = mix(vec3(0.2, 0.5, 1.0), vec3(1.0, 0.45, 0.12), smoothstep(-0.3, 0.3, side));
+  float fringe = exp(-pow((r - 0.965) * 85.0, 2.0)) * smoothstep(0.05, 0.6, abs(side));
+  return vec3(0.01 + 0.15 * pow(e, 3.0)) + 1.6 * edge + disp * 1.6 * fringe * hue;
 }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 sp = -vViewPosition; float acc = 0.0; vec3 tint = vec3(0.0);
   for (int i = 0; i < ${N}; i++) { if (i >= uSpillN) break;
@@ -403,7 +406,7 @@ vec3 glassRim(float ndv, float disp) {
     float f = max(0.0, 1.0 - d / (uSpillR * ${glass ? '2.2 * ' : ''}sqrt(uSpillP[i].w))); f *= f;
     float a = f * uSpillP[i].w * (0.3 + 0.7 * max(0.0, dot(normal, L / max(d, 1e-4))));
     acc += a; tint += a * uSpillCol[i]; }
-  totalEmissiveRadiance += ${glass ? `glassRim(abs(dot(normal, normalize(vViewPosition))), ${disp.toFixed(3)}) * ` : ''}diffuseColor.rgb * (tint / max(acc, 1e-4)) * uSpillC * uSpillI * (1.0 - exp(-acc)); }`);
+  totalEmissiveRadiance += ${glass ? `glassRim(abs(dot(normal, normalize(vViewPosition))), normal.x, ${disp.toFixed(3)}) * ` : ''}diffuseColor.rgb * (tint / max(acc, 1e-4)) * uSpillC * uSpillI * (1.0 - exp(-acc)); }`);
           }
         };
         m.customProgramCacheKey = () => (spill ? 'spill' + N + (glass ? 'g' + disp : '') : '') + (front ? 'front' : '') + (tri ? 'tri' : '') + (vcGlow ? 'vc' : '') + (soft ? 'soft' + soft : '');

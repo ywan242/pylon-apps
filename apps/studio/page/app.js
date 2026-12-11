@@ -345,7 +345,7 @@ function drawHome() {
   const busy = busyIds();
   const g = $('grid');
   if (!S.list.length) {
-    g.innerHTML = `<div class="ui-empty home-empty" style="grid-column: 1 / -1"><b>No objects yet</b><span>Describe one above, or ask for one in a task.</span></div>`;
+    g.innerHTML = `<div class="ui-empty home-empty" style="grid-column: 1 / -1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75 13.5 4.75v6.5L8 14.25 2.5 11.25v-6.5z"/><path d="M2.5 4.75 8 7.75l5.5-3M8 7.75v6.5"/></svg><h2>No objects yet</h2><p>Describe one above, or ask for one in a task.</p></div>`;
     return;
   }
   g.innerHTML = S.list.map((o) => `<button type="button" class="card" data-id="${esc(o.id)}">
@@ -354,7 +354,7 @@ function drawHome() {
   for (const c of g.querySelectorAll('.card')) c.onclick = () => { location.hash = 'o=' + c.dataset.id; };
 }
 const brief = $('brief');
-const grow = () => { brief.style.height = 'auto'; brief.style.height = Math.min(160, brief.scrollHeight) + 'px'; };
+const grow = () => { brief.style.height = 'auto'; brief.style.height = Math.min(168, brief.scrollHeight) + 'px'; };
 brief.addEventListener('input', grow);
 brief.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('make').requestSubmit(); } });
 $('add-pic').onclick = () => $('file').click();

@@ -9,11 +9,15 @@ body { margin: 0; display: flex; flex-direction: column; }
 
 /* ---- Home: a box to describe an object, then the objects */
 #home { flex: 1; overflow: auto; padding: var(--s-5) var(--s-6) var(--s-10); }
-.make { display: flex; align-items: flex-end; gap: var(--s-2); max-width: 880px; padding: 6px 6px 6px var(--s-4); border-radius: var(--r-lg); background: var(--bg-soft); box-shadow: inset 0 0 0 1px var(--line); transition: background-color var(--d-fast) var(--ease-out), box-shadow var(--d-fast) var(--ease-out); }
-.make:focus-within { background: var(--bg); box-shadow: var(--e-1); }
-.make textarea { flex: 1; min-width: 0; min-height: 32px; max-height: 160px; padding: 7px 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: var(--t-md); line-height: 18px; resize: none; }
+.make { display: flex; align-items: flex-end; gap: 6px; max-width: 720px; min-height: 52px; margin: 0 auto; padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3); border-radius: var(--r-xl); background: var(--bg); box-shadow: var(--e-1); transition: box-shadow var(--d-fast) var(--ease-out); }
+.make:focus-within { box-shadow: var(--e-2); }
+.make textarea { flex: 1; min-width: 0; align-self: center; height: 24px; max-height: 168px; margin: var(--s-1) 0; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: var(--t-md); line-height: 24px; resize: none; }
 .make textarea::placeholder { color: var(--text-faint); }
-.make .pic { position: relative; flex: none; width: 32px; height: 32px; }
+.make .ui-icon-button { margin: 2px 0; }
+.make .send { width: var(--h-lg); height: var(--h-lg); margin: 2px; padding: 0; border: 0; border-radius: var(--r-full); background: var(--solid); color: var(--on-solid); display: grid; place-items: center; flex: none; transition: background-color var(--d-fast) var(--ease-out), opacity var(--d-fast) var(--ease-out); }
+.make .send:hover:not(:disabled) { background: color-mix(in srgb, var(--solid) 86%, var(--bg)); }
+.make .send:disabled { opacity: 0.3; }
+.make .pic { position: relative; flex: none; width: 32px; height: 32px; margin: 2px 0; }
 .make .pic img { width: 32px; height: 32px; border-radius: var(--r-sm); object-fit: cover; display: block; }
 .make .pic .x { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--r-full); background: var(--text); color: var(--bg); display: grid; place-items: center; cursor: pointer; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-5); margin-top: var(--s-6); }

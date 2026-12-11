@@ -19,9 +19,9 @@
   <form id="make" class="make" autocomplete="off">
     <textarea id="brief" rows="1" placeholder="Describe an object and how it should look" aria-label="Describe an object and how it should look"></textarea>
     <span id="pic" class="pic" hidden><img alt=""><button type="button" class="x" aria-label="Remove the picture"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></svg></button></span>
-    <button id="add-pic" type="button" class="ui-button quiet">Add picture</button>
+    <button id="add-pic" type="button" class="ui-button quiet ui-icon-button lg" aria-label="Add picture" title="Add picture"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="5.75" cy="6.5" r="1.1"/><path d="m2.5 12 3.5-3.5 2.5 2.5 2-2 3 3" stroke-linecap="round"/></svg></button>
     <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-    <button id="go" type="submit" class="ui-button primary">Make it</button>
+    <button id="go" type="submit" class="send" aria-label="Make it" title="Make it"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></button>
   </form>
   <div id="grid" class="grid"></div>
 </main>

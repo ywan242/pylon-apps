@@ -1,7 +1,7 @@
 {
-  "v": 12,
+  "v": 13,
   "blurb": "3D objects agents make and dress with the best materials",
   "cat": "Design",
-  "notes": "Agents match a reference picture more easily: compare reads the reference before anything is made, takes a --grid of points and compares a --crop at full size; fit reports on compare's scale and can --skip numbers; clearer errors.",
+  "notes": "The describe box now matches Pylon's task box: white, rounded, a picture button and a round send button. The empty list shows the standard empty state.",
   "icon": "icon.svg"
 }

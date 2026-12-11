@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "at": "2026-12-11T22:21:38.316Z",
+  "at": "2026-12-11T22:25:11.809Z",
   "apps": [
     {
       "id": "inspiration",
@@ -9,13 +9,13 @@
       "about": "Design examples for what you're making (sites, app screens, motion, type, logos, photos). Worth a look before designing something: pyl inspiration guide",
       "blurb": "Design examples for what you're making",
       "cat": "Design",
-      "notes": "Searches itself: finds the best words, judges results as they load, loads more as you scroll",
+      "notes": "The search box matches Pylon's task box: white, rounded, and raised a little while you type.",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUuMzYiIGZpbGw9IiM4NDU3QzciLz48cmVjdCB4PSIwLjUiIHk9IjAuNSIgd2lkdGg9IjYzIiBoZWlnaHQ9IjYzIiByeD0iMTQuODYiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgwLDAsMCwwLjA4KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEyLjE2IDEyLjE2KSBzY2FsZSgxLjY1MzMzMzMzMzMzMzMzMzMpIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS4yNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNS41IDguNWg5YTIgMiAwIDAgMSAyIDJ2Ny41YTIgMiAwIDAgMS0yIDJoLTlhMiAyIDAgMCAxLTItMnYtNy41YTIgMiAwIDAgMSAyLTJ6Ii8+PHBhdGggZD0iTTcuNSA1aDEwYTIuNSAyLjUgMCAwIDEgMi41IDIuNVYxNSIvPjxwYXRoIGQ9Ik0zLjUgMTcuMjVsMy41LTMuMjUgMi41IDIuMjUgMi0xLjc1IDMuNSAzLjI1Ii8+PHBhdGggZD0iTTExLjUgMTJhMS4yNSAxLjI1IDAgMSAwIDIuNSAwIDEuMjUgMS4yNSAwIDEgMC0yLjUgMCIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSJub25lIi8+PC9nPjwvc3ZnPg==",
-      "v": 9,
+      "v": 10,
       "api": 1,
-      "size": 99182,
-      "sha256": "dd623213a021e2dcfac78a1f11856e473b41b1e544b27c0f385b52d6ffab977b",
-      "file": "apps/inspiration-9.json"
+      "size": 99060,
+      "sha256": "0f6b9475fc9442aa9156774e5361086342ba9b3b70d4165758790526cdaddbbf",
+      "file": "apps/inspiration-10.json"
     },
     {
       "id": "studio",
@@ -24,13 +24,13 @@
       "about": "3D objects and effects agents make, rendered like product shots or drawn like motion graphics, compared against a reference picture. Read first: pyl studio guide",
       "blurb": "3D objects agents make and dress with the best materials",
       "cat": "Design",
-      "notes": "The describe box now matches Pylon's task box: white, rounded, a picture button and a round send button. The empty list shows the standard empty state.",
+      "notes": "The page header matches Pylon's other pages, and the describe box matches Pylon's task box.",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjM2EzYjQyIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTYxNzFhIi8+PC9saW5lYXJHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9ImIiIGN4PSIuMzgiIGN5PSIuMzIiIHI9Ii43Ij48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmQ5YTgiLz48c3RvcCBvZmZzZXQ9Ii40NSIgc3RvcC1jb2xvcj0iI2YwOGE0YiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzlhM2ExYSIvPjwvcmFkaWFsR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGVsbGlwc2UgY3g9IjMyIiBjeT0iNDgiIHJ4PSIxNSIgcnk9IjMuNSIgZmlsbD0iIzAwMCIgb3BhY2l0eT0iLjQ1Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMCIgcj0iMTUiIGZpbGw9InVybCgjYikiLz48ZWxsaXBzZSBjeD0iMjYiIGN5PSIyMyIgcng9IjUiIHJ5PSIzIiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuNTUiIHRyYW5zZm9ybT0icm90YXRlKC0zMCAyNiAyMykiLz48L3N2Zz4K",
-      "v": 13,
+      "v": 14,
       "api": 1,
-      "size": 2449194,
-      "sha256": "1b3343d106507c2147beb47a49720f208cdc086b33a681133134383ac3f13930",
-      "file": "apps/studio-13.json"
+      "size": 2448900,
+      "sha256": "711c2f96801dded52d26cc408d548af772c9028bed4f59c2df57d6c486557cef",
+      "file": "apps/studio-14.json"
     }
   ]
 }

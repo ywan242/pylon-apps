@@ -1,7 +1,7 @@
 {
-  "v": 13,
+  "v": 14,
   "blurb": "3D objects agents make and dress with the best materials",
   "cat": "Design",
-  "notes": "The describe box now matches Pylon's task box: white, rounded, a picture button and a round send button. The empty list shows the standard empty state.",
+  "notes": "The page header matches Pylon's other pages, and the describe box matches Pylon's task box.",
   "icon": "icon.svg"
 }

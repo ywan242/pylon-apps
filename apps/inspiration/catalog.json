@@ -1,1 +1,1 @@
-{ "v": 9, "blurb": "Design examples for what you're making", "cat": "Design", "notes": "Searches itself: finds the best words, judges results as they load, loads more as you scroll", "icon": "icon.svg" }
+{ "v": 10, "blurb": "Design examples for what you're making", "cat": "Design", "notes": "The search box matches Pylon's task box: white, rounded, and raised a little while you type.", "icon": "icon.svg" }

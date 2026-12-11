@@ -5,13 +5,12 @@ body { margin: 0; }
 
 /* ---- The bar: one search field on every screen, Saved and Sources beside it */
 .bar { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--bg); display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-6); }
-.q { position: relative; flex: 1; min-width: 0; max-width: 720px; height: 40px; display: flex; align-items: center; border-radius: var(--r-full); background: var(--bg-soft); box-shadow: inset 0 0 0 1px transparent; transition: background-color var(--d-fast) var(--ease-out), box-shadow var(--d-fast) var(--ease-out); }
-.q:hover { background: var(--hover); }
-.q:focus-within { background: var(--bg); box-shadow: var(--e-1); }
-.q-ic { position: absolute; left: 14px; color: var(--text-faint); pointer-events: none; }
+.q { position: relative; flex: 1; min-width: 0; max-width: 720px; height: 52px; display: flex; align-items: center; border-radius: var(--r-xl); background: var(--bg); box-shadow: var(--e-1); transition: box-shadow var(--d-fast) var(--ease-out); }
+.q:focus-within { box-shadow: var(--e-2); }
+.q-ic { position: absolute; left: 16px; color: var(--text-faint); pointer-events: none; }
 #q { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: var(--t-md); padding: 0 38px 0 40px; }
 #q::placeholder { color: var(--text-faint); }
-.q-x { position: absolute; right: 8px; width: 24px; height: 24px; border: 0; border-radius: var(--r-full); background: none; color: var(--text-faint); display: grid; place-items: center; cursor: pointer; }
+.q-x { position: absolute; right: 10px; width: var(--h-lg); height: var(--h-lg); border: 0; border-radius: var(--r-md); background: none; color: var(--text-faint); display: grid; place-items: center; cursor: pointer; }
 .q-x:hover { background: var(--hover); color: var(--text); }
 /* While agents look: a line runs along the bottom of the field. */
 .q-line { position: absolute; left: 18px; right: 18px; bottom: 0; height: 2px; overflow: hidden; opacity: 0; transition: opacity var(--d-base) var(--ease-out); pointer-events: none; }

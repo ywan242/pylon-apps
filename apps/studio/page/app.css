@@ -4,8 +4,6 @@ html, body { height: 100%; }
 body { margin: 0; display: flex; flex-direction: column; }
 [hidden] { display: none !important; }
 
-.bar { flex: none; display: flex; align-items: center; gap: var(--s-2); height: 48px; padding: 0 var(--s-4); border-bottom: 1px solid var(--line); background: var(--bg); }
-.bar h1 { margin: 0; font-size: var(--t-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- Home: a box to describe an object, then the objects */
 #home { flex: 1; overflow: auto; padding: var(--s-5) var(--s-6) var(--s-10); }
